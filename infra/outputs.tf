@@ -1,49 +1,124 @@
 # ---------------------------
-# OUTPUTS
+# MODULAR OUTPUTS
+# Outputs organizados por módulo para mejor gestión
 # ---------------------------
-output "application_gateway_public_ip" {
-  description = "IP pública del Application Gateway"
-  value       = azurerm_public_ip.pip_appgw.ip_address
-}
 
-output "vm1_private_ip" {
-  description = "IP privada de la VM1"
-  value       = azurerm_network_interface.nic_vm1.private_ip_address
-}
-
-output "vm2_private_ip" {
-  description = "IP privada de la VM2"
-  value       = azurerm_network_interface.nic_vm2.private_ip_address
-}
-
-output "test_urls" {
-  description = "URLs para probar el Application Gateway"
+# ---------------------------
+# NETWORKING OUTPUTS
+# ---------------------------
+output "vnet_info" {
+  description = "Virtual Network information"
   value = {
-    vm1_url = "http://${azurerm_public_ip.pip_appgw.ip_address}/vm1"
-    vm2_url = "http://${azurerm_public_ip.pip_appgw.ip_address}/vm2"
-    api_url = "http://${azurerm_public_ip.pip_appgw.ip_address}/api"
-    api_via_dns = "http://api.mvillarreal.com/api"
-    function_url = "https://${azurerm_linux_function_app.function_app.name}.azurewebsites.net/api/hello"
-    root_url = "http://${azurerm_public_ip.pip_appgw.ip_address}/"
+    id            = module.networking.vnet_id
+    name          = module.networking.vnet_name
+    address_space = module.networking.vnet_address_space
   }
 }
 
-output "network_summary" {
-  description = "Resumen de la configuración de red"
+output "subnet_info" {
+  description = "Subnet information"
   value = {
-    vnet_address_space = azurerm_virtual_network.vnet.address_space
-    appgw_subnet = azurerm_subnet.subnet_appgw.address_prefixes
-    backend_subnet = azurerm_subnet.subnet_backend.address_prefixes
+    appgw_subnet = {
+      id              = module.networking.appgw_subnet_id
+      name            = module.networking.appgw_subnet_name
+      address_prefix  = module.networking.appgw_subnet_address_prefixes
+    }
+    backend_subnet = {
+      id              = module.networking.backend_subnet_id
+      name            = module.networking.backend_subnet_name
+      address_prefix  = module.networking.backend_subnet_address_prefixes
+    }
   }
 }
 
+# ---------------------------
+# DNS & PUBLIC IP OUTPUTS
+# ---------------------------
+output "dns_info" {
+  description = "DNS and Public IP information"
+  value = {
+    public_ip_address = module.dns.public_ip_address
+    dns_zone_name     = module.dns.dns_zone_name
+    name_servers      = module.dns.dns_zone_name_servers
+    api_endpoint_fqdn = module.dns.api_record_fqdn
+  }
+}
+
+# ---------------------------
+# VIRTUAL MACHINES OUTPUTS
+# ---------------------------
+output "vm_info" {
+  description = "Virtual Machine information"
+  value = {
+    vm1 = {
+      id         = module.virtual_machines.vm1_id
+      name       = module.virtual_machines.vm1_name
+      private_ip = module.virtual_machines.vm1_private_ip
+    }
+    vm2 = {
+      id         = module.virtual_machines.vm2_id
+      name       = module.virtual_machines.vm2_name
+      private_ip = module.virtual_machines.vm2_private_ip
+    }
+  }
+}
+
+# ---------------------------
+# FUNCTION APP OUTPUTS
+# ---------------------------
+output "function_app_info" {
+  description = "Function App information"
+  value = {
+    id               = module.function_app.function_app_id
+    name             = module.function_app.function_app_name
+    url              = module.function_app.function_app_url
+    hostname         = module.function_app.function_app_default_hostname
+    storage_account  = module.function_app.storage_account_name
+  }
+}
+
+output "bye_function_app_info" {
+  description = "Bye Function App information"
+  value = {
+    id               = module.bye_function_app.function_app_id
+    name             = module.bye_function_app.function_app_name
+    url              = module.bye_function_app.function_app_url
+    hostname         = module.bye_function_app.function_app_default_hostname
+    storage_account  = module.bye_function_app.storage_account_name
+  }
+}
+
+# ---------------------------
+# API MANAGEMENT OUTPUTS
+# ---------------------------
+output "apim_info" {
+  description = "API Management information"
+  value = {
+    id                    = module.apim.apim_id
+    name                  = module.apim.apim_name
+    gateway_url           = module.apim.apim_gateway_url
+    management_api_url    = module.apim.apim_management_api_url
+    portal_url            = module.apim.apim_portal_url
+    gateway_hostname      = module.apim.apim_gateway_hostname
+  }
+}
+
+# ---------------------------
+# APPLICATION GATEWAY OUTPUTS
+# ---------------------------
 output "application_gateway_info" {
-  description = "Información del Application Gateway v2"
+  description = "Application Gateway information"
   value = {
-    sku_name = "Standard_v2"
-    sku_tier = "Standard_v2"
-    autoscale_min = 1
-    autoscale_max = 3
+    id   = module.application_gateway.application_gateway_id
+    name = module.application_gateway.application_gateway_name
+    sku  = {
+      name = "Standard_v2"
+      tier = "Standard_v2"
+    }
+    autoscale = {
+      min_capacity = 1
+      max_capacity = 3
+    }
     features = [
       "Autoscaling automático",
       "Hasta 125 Gbps throughput", 
@@ -54,54 +129,97 @@ output "application_gateway_info" {
   }
 }
 
-output "dns_zone_info" {
-  description = "Información de la zona DNS pública"
-  value = {
-    zone_name = azurerm_dns_zone.dns_zone.name
-    name_servers = azurerm_dns_zone.dns_zone.name_servers
-  }
-}
-
-output "dns_records" {
-  description = "Registros DNS configurados"
-  value = {
-    api_endpoint = "api.mvillarreal.com"
-    target_ip = azurerm_public_ip.pip_appgw.ip_address
-    ttl = azurerm_dns_a_record.api_record.ttl
-  }
-}
-
+# ---------------------------
+# MONITORING OUTPUTS
+# ---------------------------
 output "monitoring_info" {
-  description = "Información de Log Analytics y Application Insights"
+  description = "Monitoring information"
   sensitive   = true
   value = {
-    log_analytics_workspace_name = azurerm_log_analytics_workspace.log_workspace.name
-    log_analytics_workspace_id = azurerm_log_analytics_workspace.log_workspace.workspace_id
-    application_insights_name = azurerm_application_insights.app_insights.name
-    application_insights_instrumentation_key = azurerm_application_insights.app_insights.instrumentation_key
-    application_insights_connection_string = azurerm_application_insights.app_insights.connection_string
+    log_analytics = {
+      id   = module.monitoring.log_analytics_workspace_id
+      name = module.monitoring.log_analytics_workspace_name
+    }
+    application_insights = {
+      id                    = module.monitoring.application_insights_id
+      name                  = module.monitoring.application_insights_name
+      instrumentation_key   = module.monitoring.application_insights_instrumentation_key
+      connection_string     = module.monitoring.application_insights_connection_string
+    }
   }
 }
 
-output "apim_info" {
-  description = "Información de API Management"
+# ---------------------------
+# TEST URLs - IMPORTANTE PARA VALIDACIÓN
+# ---------------------------
+output "test_urls" {
+  description = "URLs para probar la infraestructura desplegada"
   value = {
-    apim_name = azurerm_api_management.apim.name
-    apim_gateway_url = azurerm_api_management.apim.gateway_url
-    apim_management_api_url = azurerm_api_management.apim.management_api_url
-    apim_portal_url = azurerm_api_management.apim.portal_url
-    apim_sku = "Developer_1"
-    hello_api_url = "${azurerm_api_management.apim.gateway_url}/hello"
-    hello_api_via_appgw = "http://api.mvillarreal.com/api/hello"
+    # Direct access via public IP
+    vm1_url               = "http://${module.dns.public_ip_address}/vm1"
+    vm2_url               = "http://${module.dns.public_ip_address}/vm2"
+    api_url               = "http://${module.dns.public_ip_address}/api"
+    functions_url         = "http://${module.dns.public_ip_address}/functions"
+    bye_url               = "http://${module.dns.public_ip_address}/bye"
+    
+    # Access via DNS
+    api_via_dns           = "http://${module.dns.api_record_fqdn}/api"
+    functions_via_dns     = "http://${module.dns.api_record_fqdn}/functions"
+    bye_via_dns           = "http://${module.dns.api_record_fqdn}/bye"
+    
+    # Direct Function App access
+    function_direct       = "${module.function_app.function_app_url}/api/hello-function"
+    bye_function_direct   = "${module.bye_function_app.function_app_url}/api/bye-function"
+    
+    # APIM URLs
+    apim_gateway          = module.apim.apim_gateway_url
+    apim_portal           = module.apim.apim_portal_url
+    hello_api_via_apim    = "${module.apim.apim_gateway_url}/functions/hello-function"
+    hello_api_via_appgw   = "http://${module.dns.api_record_fqdn}/functions/hello-function"
+    bye_api_via_apim      = "${module.apim.apim_gateway_url}/bye/bye-function"
+    bye_api_via_appgw     = "http://${module.dns.api_record_fqdn}/bye/bye-function"
   }
 }
 
-output "function_app_info" {
-  description = "Información de Azure Function App"
+# ---------------------------
+# DEPLOYMENT SUMMARY
+# ---------------------------
+output "deployment_summary" {
+  description = "Resumen del deployment para validación"
   value = {
-    function_app_name = azurerm_linux_function_app.function_app.name
-    function_app_url = "https://${azurerm_linux_function_app.function_app.name}.azurewebsites.net"
-    function_endpoint = "https://${azurerm_linux_function_app.function_app.name}.azurewebsites.net/api/hello"
-    storage_account_name = azurerm_storage_account.function_storage.name
+    resource_group          = azurerm_resource_group.rg.name
+    location                = var.location
+    public_ip               = module.dns.public_ip_address
+    dns_zone                = module.dns.dns_zone_name
+    vm_count                = 2
+    function_app_deployed   = module.function_app.function_app_name != ""
+    bye_function_deployed   = module.bye_function_app.function_app_name != ""
+    apim_deployed           = module.apim.apim_name != ""
+    appgw_deployed          = module.application_gateway.application_gateway_name != ""
+    monitoring_enabled      = module.monitoring.log_analytics_workspace_name != ""
   }
+}
+
+# ---------------------------
+# NEXT STEPS
+# ---------------------------
+output "next_steps" {
+  description = "Próximos pasos después del deployment"
+  value = [
+    "1. Configurar DNS nameservers en tu dominio provider:",
+    "   ${join(", ", module.dns.dns_zone_name_servers)}",
+    "",
+    "2. Probar los endpoints:",
+    "   - VM1: http://${module.dns.public_ip_address}/vm1",
+    "   - VM2: http://${module.dns.public_ip_address}/vm2", 
+    "   - API: http://${module.dns.public_ip_address}/api",
+    "   - Functions: http://${module.dns.public_ip_address}/functions",
+    "",
+    "3. Monitorear en Azure Portal:",
+    "   - Application Gateway: ${module.application_gateway.application_gateway_name}",
+    "   - API Management: ${module.apim.apim_name}",
+    "   - Log Analytics: ${module.monitoring.log_analytics_workspace_name}",
+    "",
+    "4. Configurar alertas según ALERTING.md"
+  ]
 }

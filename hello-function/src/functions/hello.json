@@ -8,7 +8,7 @@
       "methods": [
         "get"
       ],
-      "route": "hello"
+      "route": "hello-function"
     },
     {
       "type": "http",

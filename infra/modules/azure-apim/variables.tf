@@ -1,0 +1,173 @@
+# ---------------------------
+# AZURE API MANAGEMENT MODULE VARIABLES
+# ---------------------------
+
+variable "location" {
+  description = "Azure region for resources"
+  type        = string
+}
+
+variable "resource_group_name" {
+  description = "Name of the resource group"
+  type        = string
+}
+
+variable "apim_name" {
+  description = "Name of the API Management instance"
+  type        = string
+  default     = "apim-demo-appgw"
+}
+
+variable "publisher_name" {
+  description = "Publisher name for APIM"
+  type        = string
+  default     = "Demo Organization"
+}
+
+variable "publisher_email" {
+  description = "Publisher email for APIM"
+  type        = string
+  default     = "admin@mvillarreal.com"
+}
+
+variable "sku_name" {
+  description = "SKU name for APIM"
+  type        = string
+  default     = "Developer_1"
+}
+
+variable "function_app_url" {
+  description = "URL of the Function App"
+  type        = string
+}
+
+variable "function_api_name" {
+  description = "Name of the function API"
+  type        = string
+  default     = "functions-api"
+}
+
+variable "api_revision" {
+  description = "API revision"
+  type        = string
+  default     = "1"
+}
+
+variable "function_api_display_name" {
+  description = "Display name for the function API"
+  type        = string
+  default     = "Azure Functions API"
+}
+
+variable "function_api_path" {
+  description = "Path for the function API"
+  type        = string
+  default     = "functions"
+}
+
+variable "api_protocols" {
+  description = "Protocols for the API"
+  type        = list(string)
+  default     = ["https"]
+}
+
+variable "function_api_description" {
+  description = "Description for the function API"
+  type        = string
+  default     = "Proxy para Azure Functions con reescritura automática"
+}
+
+variable "subscription_required" {
+  description = "Whether subscription is required for the API"
+  type        = bool
+  default     = false
+}
+
+variable "function_proxy_operation_id" {
+  description = "Operation ID for the function proxy"
+  type        = string
+  default     = "function-proxy"
+}
+
+variable "function_proxy_display_name" {
+  description = "Display name for the function proxy operation"
+  type        = string
+  default     = "Function Proxy"
+}
+
+variable "function_proxy_method" {
+  description = "HTTP method for the function proxy"
+  type        = string
+  default     = "*"
+}
+
+variable "function_proxy_url_template" {
+  description = "URL template for the function proxy"
+  type        = string
+  default     = "/{*path}"
+}
+
+variable "function_proxy_description" {
+  description = "Description for the function proxy operation"
+  type        = string
+  default     = "Proxy para todas las rutas y métodos de Azure Functions"
+}
+
+variable "policy_xml_content" {
+  description = "XML content for the API policy"
+  type        = string
+}
+
+variable "function_backend_name" {
+  description = "Name of the function backend"
+  type        = string
+  default     = "azure-functions-backend"
+}
+
+variable "backend_protocol" {
+  description = "Protocol for the backend"
+  type        = string
+  default     = "http"
+}
+
+variable "function_backend_description" {
+  description = "Description for the function backend"
+  type        = string
+  default     = "Backend para Azure Functions"
+}
+
+variable "validate_certificate_chain" {
+  description = "Whether to validate certificate chain"
+  type        = bool
+  default     = false
+}
+
+variable "validate_certificate_name" {
+  description = "Whether to validate certificate name"
+  type        = bool
+  default     = false
+}
+
+# ---------------------------
+# MULTIPLE FUNCTION APPS SUPPORT
+# ---------------------------
+variable "enable_bye_function" {
+  description = "Enable bye function API support"
+  type        = bool
+  default     = false
+}
+
+variable "bye_function_app_url" {
+  description = "URL of the bye function app"
+  type        = string
+  default     = ""
+}
+
+variable "tags" {
+  description = "Tags to apply to resources"
+  type        = map(string)
+  default     = {
+    Environment = "Demo"
+    Purpose     = "APIManagement"
+  }
+}

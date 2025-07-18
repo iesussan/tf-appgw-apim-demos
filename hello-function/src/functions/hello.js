@@ -1,9 +1,9 @@
 const { app } = require('@azure/functions');
 
-app.http('hello', {
+app.http('hello-function', {
     methods: ['GET'],
     authLevel: 'anonymous',
-    route: 'hello',
+    route: 'hello-function',
     handler: async (request, context) => {
         context.log('HTTP trigger function processed a request.');
 
@@ -14,10 +14,11 @@ app.http('hello', {
                 'Content-Type': 'application/json'
             },
             body: JSON.stringify({
-                message: "Hello World",
+                message: "Hello from Hello Function",
                 timestamp: new Date().toISOString(),
                 method: request.method,
-                url: request.url
+                url: request.url,
+                functionName: "hello-function"
             })
         };
     }
