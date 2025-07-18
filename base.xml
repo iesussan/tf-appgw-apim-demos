@@ -1,0 +1,25 @@
+<policies>
+    <inbound>
+        <base />
+        <!-- Reescritura para hello específico -->
+        <rewrite-uri template="/api/hello" copy-unmatched-params="true" />
+        <!-- Headers de debug -->
+        <set-header name="X-Original-Path" exists-action="override">
+            <value>@(context.Request.Url.Path)</value>
+        </set-header>
+        <set-header name="X-Rewritten-Path" exists-action="override">
+            <value>/api/hello</value>
+        </set-header>
+        <!-- Establecer backend -->
+        <set-backend-service backend-id="azure-functions-backend" />
+    </inbound>
+    <backend>
+        <base />
+    </backend>
+    <outbound>
+        <base />
+    </outbound>
+    <on-error>
+        <base />
+    </on-error>
+</policies>

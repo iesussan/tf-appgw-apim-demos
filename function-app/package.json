@@ -1,0 +1,19 @@
+{
+  "name": "hello-world-function",
+  "version": "1.0.0",
+  "description": "Simple Hello World Azure Function",
+  "main": "index.js",
+  "scripts": {
+    "start": "func start",
+    "start:local": "npx func start",
+    "deploy": "./deploy.sh",
+    "install-tools": "npm install -g azure-functions-core-tools@4 --unsafe-perm true",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "dependencies": {
+    "@azure/functions": "^4.0.0"
+  },
+  "devDependencies": {
+    "azure-functions-core-tools": "^4.0.0"
+  }
+}
