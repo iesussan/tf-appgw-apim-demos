@@ -257,3 +257,49 @@ resource "azurerm_api_management_backend" "bye_function_backend" {
     validate_certificate_name  = false
   }
 }
+
+# ---------------------------
+# NUEVAS OPERATIONS: API Shortcuts para Application Gateway
+# Basado en la configuración exitosa implementada con az CLI
+# ---------------------------
+
+# Operation /api/hello en functions-api (shortcuts para AppGW)
+resource "azurerm_api_management_api_operation" "api_hello_shortcut" {
+  operation_id        = "api-hello"
+  api_name            = azurerm_api_management_api.function_api.name
+  api_management_name = azurerm_api_management.apim.name
+  resource_group_name = var.resource_group_name
+  display_name        = "API Hello Shortcut"
+  method              = "GET"
+  url_template        = "/api/hello"
+  description         = "Shortcut endpoint para Application Gateway - redirige a hello-function"
+
+  response {
+    status_code = 200
+    description = "Successful response from hello function"
+    representation {
+      content_type = "application/json"
+    }
+  }
+}
+
+# Operation /api/bye en bye-functions-api (shortcuts para AppGW)  
+resource "azurerm_api_management_api_operation" "api_bye_shortcut" {
+  count               = var.enable_bye_function ? 1 : 0
+  operation_id        = "api-bye"
+  api_name            = azurerm_api_management_api.bye_function_api[0].name
+  api_management_name = azurerm_api_management.apim.name
+  resource_group_name = var.resource_group_name
+  display_name        = "API Bye Shortcut"
+  method              = "GET"
+  url_template        = "/api/bye"
+  description         = "Shortcut endpoint para Application Gateway - redirige a bye-function"
+
+  response {
+    status_code = 200
+    description = "Successful response from bye function"
+    representation {
+      content_type = "application/json"
+    }
+  }
+}

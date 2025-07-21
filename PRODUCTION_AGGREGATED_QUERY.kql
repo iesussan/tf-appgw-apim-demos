@@ -1,0 +1,132 @@
+// =============================================================================
+// CONSULTA KQL AGREGACIONES AVANZADA: AppGW → APIM Correlation Analysis
+// Para uso en PRODUCCIÓN con datos completos de APIM disponibles
+// Formato exacto solicitado: HTTP_METHOD|STATUS_CODE|TOTAL_APPGW_EVENTS|TOTAL_APIM_EVENTS|AVG_RSP_TIME(APPGW)|AVG_RESP_TIME(APIM)
+// =============================================================================
+
+// 📊 PASO 1: Obtener datos de Application Gateway
+let AppGwData = AzureDiagnostics
+| where ResourceProvider == "MICROSOFT.NETWORK" and Category == "ApplicationGatewayAccessLog"
+| where TimeGenerated >= ago(1h) // Última hora para análisis en tiempo real
+| extend 
+    timestamp = TimeGenerated,
+    clientIP = clientIP_s,
+    httpMethod = httpMethod_s,
+    statusCode = toint(httpStatus_d),
+    responseTime = timeTaken_d,
+    requestUri = requestUri_s,
+    backendPool = backendPoolName_s
+| where isnotempty(httpMethod) and isnotempty(statusCode)
+| extend isApimRouted = case(backendPool contains "apim", true, false);
+
+// 📊 PASO 2: Obtener datos de APIM (cuando esté disponible)
+let ApimData = AzureDiagnostics
+| where ResourceProvider == "MICROSOFT.APIMANAGEMENT" and isnotempty(Category)
+| where TimeGenerated >= ago(1h)
+| extend 
+    timestamp = TimeGenerated,
+    clientIP = clientIP_s,
+    httpMethod = httpMethod_s,
+    statusCode = toint(httpStatus_d),
+    responseTime = timeTaken_d,
+    requestUri = requestUri_s
+| where isnotempty(httpMethod) and isnotempty(statusCode);
+
+// 🔗 PASO 3: Agregaciones por HTTP Method y Status Code
+let AggregatedMetrics = AppGwData
+| summarize 
+    // 📈 Application Gateway Metrics
+    TOTAL_APPGW_EVENTS = count(),
+    AVG_RSP_TIME_APPGW = round(avg(responseTime), 3),
+    MAX_RSP_TIME_APPGW = round(max(responseTime), 3),
+    MIN_RSP_TIME_APPGW = round(min(responseTime), 3),
+    
+    // 🏗️ APIM Routing Metrics (basado en backend pool)
+    TOTAL_APIM_ROUTED = countif(isApimRouted == true),
+    AVG_RSP_TIME_APIM_ROUTED = round(avgif(responseTime, isApimRouted == true), 3),
+    
+    // 📊 Additional Insights
+    UNIQUE_CLIENT_IPS = dcount(clientIP),
+    APIM_ROUTING_PERCENTAGE = round((countif(isApimRouted == true) * 100.0) / count(), 1)
+    
+by httpMethod, statusCode
+| join kind=leftouter (
+    // 📊 PASO 4: Datos reales de APIM (si están disponibles)
+    ApimData
+    | summarize 
+        ACTUAL_APIM_EVENTS = count(),
+        AVG_RSP_TIME_APIM_ACTUAL = round(avg(responseTime), 3)
+    by httpMethod, statusCode
+) on httpMethod, statusCode
+| extend
+    // 🎯 Usar datos reales de APIM si están disponibles, sino usar estimación
+    TOTAL_APIM_EVENTS = coalesce(ACTUAL_APIM_EVENTS, TOTAL_APIM_ROUTED),
+    AVG_RSP_TIME_APIM = coalesce(AVG_RSP_TIME_APIM_ACTUAL, AVG_RSP_TIME_APIM_ROUTED),
+    
+    // 📋 Status Category
+    STATUS_CATEGORY = case(
+        statusCode between (200 .. 299), "✅ 2xx Success",
+        statusCode between (300 .. 399), "↩️ 3xx Redirect",
+        statusCode between (400 .. 499), "⚠️ 4xx Client Error",
+        statusCode between (500 .. 599), "❌ 5xx Server Error",
+        "❓ Other"
+    ),
+    
+    // 🔄 Health Indicator
+    HEALTH_STATUS = case(
+        statusCode == 200 and AVG_RSP_TIME_APPGW < 1000, "🟢 HEALTHY",
+        statusCode == 200 and AVG_RSP_TIME_APPGW >= 1000, "🟡 SLOW",
+        statusCode >= 400, "🔴 ERROR",
+        "🟡 WARNING"
+    );
+
+// 📊 RESULTADO FINAL EN EL FORMATO SOLICITADO
+AggregatedMetrics
+| project 
+    HTTP_METHOD = httpMethod,
+    STATUS_CODE = statusCode,
+    TOTAL_APPGW_EVENTS,
+    TOTAL_APIM_EVENTS,
+    AVG_RSP_TIME_APPGW = case(isnull(AVG_RSP_TIME_APPGW), 0.0, AVG_RSP_TIME_APPGW),
+    AVG_RSP_TIME_APIM = case(isnull(AVG_RSP_TIME_APIM), 0.0, AVG_RSP_TIME_APIM),
+    STATUS_CATEGORY,
+    HEALTH_STATUS,
+    APIM_ROUTING_PERCENTAGE = strcat(APIM_ROUTING_PERCENTAGE, "%"),
+    UNIQUE_CLIENT_IPS;
+
+// 🔗 CONSULTA COMPLETA CON TOTALES
+AggregatedMetrics
+| union (
+    AppGwData
+    | summarize 
+        TotalEvents = count(),
+        OverallAvgResponseTime = round(avg(responseTime), 3),
+        TotalApimRouted = countif(isApimRouted == true),
+        OverallApimAvgTime = round(avgif(responseTime, isApimRouted == true), 3),
+        SuccessEvents = countif(statusCode between (200 .. 299)),
+        ErrorEvents = countif(statusCode >= 400),
+        UniqueClients = dcount(clientIP)
+    | extend
+        SuccessRate = round((SuccessEvents * 100.0) / TotalEvents, 1),
+        ApimRoutingRate = round((TotalApimRouted * 100.0) / TotalEvents, 1)
+    | project 
+        HTTP_METHOD = "🔄 TOTAL",
+        STATUS_CODE = 0,
+        TOTAL_APPGW_EVENTS = TotalEvents,
+        TOTAL_APIM_EVENTS = TotalApimRouted,
+        AVG_RSP_TIME_APPGW = OverallAvgResponseTime,
+        AVG_RSP_TIME_APIM = OverallApimAvgTime,
+        STATUS_CATEGORY = strcat("Success Rate: ", SuccessRate, "%"),
+        HEALTH_STATUS = case(
+            SuccessRate >= 95, "🟢 EXCELLENT",
+            SuccessRate >= 85, "🟡 GOOD", 
+            SuccessRate >= 70, "🟠 WARNING",
+            "🔴 CRITICAL"
+        ),
+        APIM_ROUTING_PERCENTAGE = strcat(ApimRoutingRate, "%"),
+        UNIQUE_CLIENT_IPS = UniqueClients
+)
+| order by 
+    case(HTTP_METHOD == "🔄 TOTAL", 0, 1), 
+    HTTP_METHOD asc, 
+    STATUS_CODE asc

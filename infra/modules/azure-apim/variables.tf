@@ -181,6 +181,39 @@ variable "bye_function_policy_xml_content" {
   default     = ""
 }
 
+# ---------------------------
+# API SHORTCUTS FOR APPLICATION GATEWAY
+# ---------------------------
+variable "enable_api_shortcuts" {
+  description = "Enable API shortcuts for Application Gateway integration"
+  type        = bool
+  default     = true
+}
+
+variable "api_hello_shortcut_url_template" {
+  description = "URL template for /api/hello shortcut"
+  type        = string
+  default     = "/functions/api/hello"
+}
+
+variable "api_bye_shortcut_url_template" {
+  description = "URL template for /api/bye shortcut"
+  type        = string
+  default     = "/bye/api/bye"
+}
+
+variable "api_hello_shortcut_description" {
+  description = "Description for /api/hello shortcut operation"
+  type        = string
+  default     = "Shortcut for Application Gateway /api/hello routing"
+}
+
+variable "api_bye_shortcut_description" {
+  description = "Description for /api/bye shortcut operation"
+  type        = string
+  default     = "Shortcut for Application Gateway /api/bye routing"
+}
+
 variable "tags" {
   description = "Tags to apply to resources"
   type        = map(string)

@@ -1,0 +1,96 @@
+// =============================================================================
+// CONSULTA VALIDADA: Application Gateway Traffic Analysis
+// Usando nombres de campos verificados con az CLI
+// =============================================================================
+
+// 📊 Análisis de tráfico de Application Gateway con campos validados
+AzureDiagnostics
+| where ResourceProvider == "MICROSOFT.NETWORK" and Category == "ApplicationGatewayAccessLog"
+| where TimeGenerated >= ago(24h) // Últimas 24 horas
+| extend 
+    // 🔧 Campos principales (nombres validados)
+    clientIP = clientIP_s,
+    requestUri = requestUri_s,
+    httpStatus = toint(httpStatus_d),
+    httpMethod = httpMethod_s,
+    userAgent = userAgent_s,
+    backendPoolName = backendPoolName_s,
+    serverRouted = serverRouted_s,
+    serverStatus = serverStatus_s,
+    responseTime = timeTaken_d,
+    instanceId = instanceId_s,
+    
+    // 📊 Categorización de status
+    statusGroup = case(
+        httpStatus_d between (200 .. 299), "2xx ✅ Success",
+        httpStatus_d between (300 .. 399), "3xx ↩️ Redirect", 
+        httpStatus_d between (400 .. 499), "4xx ❌ Client Error",
+        httpStatus_d between (500 .. 599), "5xx 💥 Server Error",
+        "❓ Unknown"
+    ),
+    
+    // 🎯 Identificar nuestros endpoints específicos
+    endpointType = case(
+        requestUri_s contains "/api/hello", "🎯 API Hello",
+        requestUri_s contains "/api/bye", "🎯 API Bye", 
+        requestUri_s contains "/functions/api/hello", "🔧 Functions Hello Direct",
+        requestUri_s contains "/bye/api/bye", "🔧 Functions Bye Direct",
+        requestUri_s contains "/functions", "📁 Functions Path",
+        requestUri_s contains "/bye", "📁 Bye Path",
+        requestUri_s == "/", "🏠 Home Page",
+        "📄 Other"
+    ),
+    
+    // 🏗️ Backend routing analysis
+    backendType = case(
+        backendPoolName_s contains "apim", "🏗️ APIM Backend",
+        backendPoolName_s contains "vm1", "💻 VM1 Backend", 
+        backendPoolName_s contains "vm2", "💻 VM2 Backend",
+        backendPoolName_s contains "vm", "💻 VM Backend",
+        isempty(backendPoolName_s), "⚠️ No Backend",
+        strcat("🔍 ", backendPoolName_s)
+    ),
+    
+    // ✅ Success indicator
+    isSuccessfulRequest = case(
+        httpStatus_d == 200, true,
+        false
+    ),
+    
+    // 🕐 Performance categories
+    performanceCategory = case(
+        timeTaken_d < 100, "🚀 Fast (<100ms)",
+        timeTaken_d < 500, "⚡ Medium (100-500ms)",
+        timeTaken_d < 1000, "🐌 Slow (500ms-1s)", 
+        timeTaken_d >= 1000, "🐢 Very Slow (>1s)",
+        isempty(timeTaken_d), "❓ No timing",
+        "❓ Unknown"
+    ),
+    
+    // 🔄 Routing flow description
+    routingFlow = case(
+        backendPoolName_s contains "apim" and httpStatus_d == 200, "AppGW ➜ APIM ➜ Function ✅",
+        backendPoolName_s contains "apim" and httpStatus_d != 200, "AppGW ➜ APIM ➜ Function ❌",
+        backendPoolName_s contains "vm" and httpStatus_d == 200, "AppGW ➜ VM ✅", 
+        backendPoolName_s contains "vm" and httpStatus_d != 200, "AppGW ➜ VM ❌",
+        isempty(backendPoolName_s), "AppGW ➜ ❌ NO BACKEND",
+        strcat("AppGW ➜ ", backendPoolName_s, " (", tostring(httpStatus_d), ")")
+    )
+| where isnotempty(requestUri) and isnotempty(clientIP)
+| project 
+    TimeGenerated,
+    clientIP,
+    requestUri,
+    httpMethod,
+    httpStatus,
+    statusGroup,
+    endpointType,
+    backendType,
+    routingFlow,
+    isSuccessfulRequest,
+    responseTime,
+    performanceCategory,
+    userAgent,
+    instanceId
+| order by TimeGenerated desc
+| limit 100

@@ -1,0 +1,114 @@
+// =============================================================================
+// CONSULTAS ADICIONALES PARA APPLICATION INSIGHTS
+// =============================================================================
+
+// 🔍 CONSULTA 1: DEBUG - Verificar datos disponibles
+// Ejecuta PRIMERO para entender qué datos tienes
+
+// Verificar Application Gateway logs
+AzureDiagnostics
+| where ResourceType == "APPLICATIONGATEWAYS"
+| take 10
+| project TimeGenerated, Category, OperationName, clientIP_s, requestUri_s, httpStatus_d
+
+// Verificar APIM logs en AzureDiagnostics  
+AzureDiagnostics
+| where ResourceType == "APIMANAGEMENT"
+| take 10
+| project TimeGenerated, Category, clientIp_s, requestUri_s, responseCode_d
+
+// Verificar APIM en Application Insights
+requests
+| where cloud_RoleName contains "apim"
+| take 10
+| project timestamp, url, resultCode, client_IP
+
+// =============================================================================
+// 🔍 CONSULTA 2: VERSIÓN SIMPLIFICADA (para empezar)
+// =============================================================================
+
+// Tráfico de Application Gateway (últimas 24h)
+let AppGwTraffic = AzureDiagnostics
+| where TimeGenerated > ago(24h)
+| where ResourceType == "APPLICATIONGATEWAYS" 
+| where Category == "ApplicationGatewayAccessLog"
+| extend 
+    clientIP = clientIP_s,
+    uri = requestUri_s,
+    status = toint(httpStatus_d),
+    timestamp = TimeGenerated
+| where isnotempty(uri)
+| project timestamp, clientIP, uri, status, source = "AppGW";
+
+// Tráfico de APIM (últimas 24h) 
+let ApimTraffic = AzureDiagnostics
+| where TimeGenerated > ago(24h)
+| where ResourceType == "APIMANAGEMENT"
+| where Category == "GatewayLogs"
+| extend 
+    clientIP = clientIp_s,
+    uri = requestUri_s, 
+    status = toint(responseCode_d),
+    timestamp = TimeGenerated
+| where isnotempty(uri)
+| project timestamp, clientIP, uri, status, source = "APIM";
+
+// Unión simple
+union AppGwTraffic, ApimTraffic
+| extend statusGroup = case(
+    status between (200 .. 299), "2xx ✅",
+    status between (400 .. 499), "4xx ❌", 
+    status between (500 .. 599), "5xx 💥",
+    "otros"
+)
+| summarize count() by source, statusGroup, bin(timestamp, 1h)
+| render columnchart
+
+// =============================================================================
+// 🔍 CONSULTA 3: DASHBOARD AGREGADO
+// =============================================================================
+
+// Resumen por endpoint y código de estado
+AzureDiagnostics
+| where TimeGenerated > ago(24h)
+| where ResourceType in ("APPLICATIONGATEWAYS", "APIMANAGEMENT")
+| extend 
+    component = case(ResourceType == "APPLICATIONGATEWAYS", "AppGW", "APIM"),
+    uri = coalesce(requestUri_s, originalRequestUriWithArgs_s),
+    status = toint(coalesce(httpStatus_d, responseCode_d)),
+    clientIP = coalesce(clientIP_s, clientIp_s)
+| where isnotempty(uri) and isnotempty(status)
+| extend
+    endpoint = extract(@"/api/([^/?]+)", 1, uri),
+    statusGroup = case(
+        status between (200 .. 299), "2xx",
+        status between (400 .. 499), "4xx",
+        status between (500 .. 599), "5xx",
+        "otros"
+    )
+| summarize 
+    requests = count(),
+    uniqueIPs = dcount(clientIP)
+    by component, endpoint, statusGroup, bin(TimeGenerated, 15m)
+| render timechart
+
+// =============================================================================
+// 🔍 CONSULTA 4: TOP ERRORES
+// =============================================================================
+
+// Top errores en las últimas 4 horas
+AzureDiagnostics
+| where TimeGenerated > ago(4h)
+| where ResourceType in ("APPLICATIONGATEWAYS", "APIMANAGEMENT")
+| extend 
+    component = case(ResourceType == "APPLICATIONGATEWAYS", "AppGW", "APIM"),
+    uri = coalesce(requestUri_s, originalRequestUriWithArgs_s),
+    status = toint(coalesce(httpStatus_d, responseCode_d)),
+    clientIP = coalesce(clientIP_s, clientIp_s)
+| where status >= 400
+| summarize 
+    errorCount = count(),
+    lastSeen = max(TimeGenerated),
+    affectedIPs = dcount(clientIP)
+    by component, uri, status
+| top 20 by errorCount desc

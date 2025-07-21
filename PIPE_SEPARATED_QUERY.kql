@@ -1,0 +1,51 @@
+// =============================================================================
+// CONSULTA KQL PIPE-SEPARATED: Monitoreo AppGW → APIM Production Ready
+// Output format: HTTP_METHOD|STATUS_CODE|TOTAL_APPGW_EVENTS|TOTAL_APIM_EVENTS|AVG_RSP_TIME(APPGW)|AVG_RESP_TIME(APIM)
+// =============================================================================
+
+AzureDiagnostics
+| where ResourceProvider == "MICROSOFT.NETWORK" and Category == "ApplicationGatewayAccessLog"
+| where TimeGenerated >= ago(1h) // Ajustar período según necesidades de monitoreo
+| extend 
+    HTTP_METHOD = httpMethod_s,
+    STATUS_CODE = toint(httpStatus_d),
+    RESPONSE_TIME = timeTaken_d,
+    BACKEND_POOL = backendPoolName_s
+| where isnotempty(HTTP_METHOD) and isnotempty(STATUS_CODE)
+| extend IS_APIM_ROUTED = case(BACKEND_POOL contains "apim", true, false)
+| summarize 
+    TOTAL_APPGW_EVENTS = count(),
+    TOTAL_APIM_EVENTS = countif(IS_APIM_ROUTED == true),
+    AVG_RSP_TIME_APPGW = round(avg(RESPONSE_TIME), 1),
+    AVG_RESP_TIME_APIM = round(avgif(RESPONSE_TIME, IS_APIM_ROUTED == true), 1)
+by HTTP_METHOD, STATUS_CODE
+| extend
+    // Limpiar NaN y valores nulos
+    AVG_RSP_TIME_APPGW = case(isnull(AVG_RSP_TIME_APPGW) or isnan(AVG_RSP_TIME_APPGW), 0.0, AVG_RSP_TIME_APPGW),
+    AVG_RESP_TIME_APIM = case(isnull(AVG_RESP_TIME_APIM) or isnan(AVG_RESP_TIME_APIM), 0.0, AVG_RESP_TIME_APIM)
+| extend
+    // Crear formato pipe-separated
+    PIPE_FORMAT = strcat(
+        HTTP_METHOD, "|",
+        STATUS_CODE, "|", 
+        TOTAL_APPGW_EVENTS, "|",
+        TOTAL_APIM_EVENTS, "|",
+        AVG_RSP_TIME_APPGW, "|",
+        AVG_RESP_TIME_APIM
+    )
+| project 
+    HTTP_METHOD,
+    STATUS_CODE,
+    TOTAL_APPGW_EVENTS,
+    TOTAL_APIM_EVENTS, 
+    AVG_RSP_TIME_APPGW,
+    AVG_RESP_TIME_APIM,
+    PIPE_FORMAT
+| union (
+    datatable(HTTP_METHOD:string, STATUS_CODE:int, TOTAL_APPGW_EVENTS:int, TOTAL_APIM_EVENTS:int, AVG_RSP_TIME_APPGW:real, AVG_RESP_TIME_APIM:real, PIPE_FORMAT:string)
+    ["HTTP_METHOD", 0, 0, 0, 0.0, 0.0, "HTTP_METHOD|STATUS_CODE|TOTAL_APPGW_EVENTS|TOTAL_APIM_EVENTS|AVG_RSP_TIME(APPGW)|AVG_RESP_TIME(APIM)"]
+)
+| order by 
+    case(HTTP_METHOD == "HTTP_METHOD", 0, 1),
+    HTTP_METHOD asc, 
+    STATUS_CODE asc

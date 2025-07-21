@@ -1,0 +1,128 @@
+// =============================================================================
+// CONSULTA KQL FINAL: Monitoreo AppGW → APIM Circuit
+// Formato: HTTP_METHOD|STATUS_CODE|TOTAL_APPGW_EVENTS|TOTAL_APIM_EVENTS|AVG_RSP_TIME(APPGW)|AVG_RESP_TIME(APIM)
+// Perfecto para monitorización activa en producción
+// =============================================================================
+
+AzureDiagnostics
+| where ResourceProvider == "MICROSOFT.NETWORK" and Category == "ApplicationGatewayAccessLog"
+| where TimeGenerated >= ago(1h) // Cambia el período según necesites: 1h, 2h, 6h, 24h
+| extend 
+    HTTP_METHOD = httpMethod_s,
+    STATUS_CODE = toint(httpStatus_d),
+    RESPONSE_TIME = timeTaken_d,
+    BACKEND_POOL = backendPoolName_s,
+    REQUEST_URI = requestUri_s
+| where isnotempty(HTTP_METHOD) and isnotempty(STATUS_CODE)
+| extend 
+    // 🎯 Determinar si el request fue enrutado a través de APIM
+    IS_APIM_ROUTED = case(BACKEND_POOL contains "apim", true, false),
+    
+    // 📊 Categorizar tipo de endpoint para análisis adicional
+    ENDPOINT_TYPE = case(
+        REQUEST_URI contains "/api/", "API",
+        REQUEST_URI contains "/functions", "FUNCTIONS",
+        REQUEST_URI contains "/vm", "VM",
+        "OTHER"
+    )
+| summarize 
+    TOTAL_APPGW_EVENTS = count(),
+    TOTAL_APIM_EVENTS = countif(IS_APIM_ROUTED == true),
+    AVG_RSP_TIME_APPGW = round(avg(RESPONSE_TIME), 1),
+    AVG_RESP_TIME_APIM = round(avgif(RESPONSE_TIME, IS_APIM_ROUTED == true), 1),
+    
+    // 📈 Métricas adicionales para monitoreo
+    MAX_RSP_TIME_APPGW = round(max(RESPONSE_TIME), 1),
+    MIN_RSP_TIME_APPGW = round(min(RESPONSE_TIME), 1),
+    APIM_ROUTING_RATE = round((countif(IS_APIM_ROUTED == true) * 100.0) / count(), 1),
+    
+    // 🎯 Breakdown por tipo de endpoint
+    API_REQUESTS = countif(ENDPOINT_TYPE == "API"),
+    FUNCTION_REQUESTS = countif(ENDPOINT_TYPE == "FUNCTIONS"),
+    VM_REQUESTS = countif(ENDPOINT_TYPE == "VM"),
+    OTHER_REQUESTS = countif(ENDPOINT_TYPE == "OTHER")
+    
+by HTTP_METHOD, STATUS_CODE
+| extend
+    // 🔄 Limpiar valores NaN y nulos
+    AVG_RSP_TIME_APPGW = case(isnull(AVG_RSP_TIME_APPGW) or isnan(AVG_RSP_TIME_APPGW), 0.0, AVG_RSP_TIME_APPGW),
+    AVG_RESP_TIME_APIM = case(isnull(AVG_RESP_TIME_APIM) or isnan(AVG_RESP_TIME_APIM), 0.0, AVG_RESP_TIME_APIM),
+    
+    // 📊 Indicador de salud del circuito
+    CIRCUIT_HEALTH = case(
+        STATUS_CODE == 200 and TOTAL_APIM_EVENTS > 0 and AVG_RSP_TIME_APPGW < 1000, "🟢 HEALTHY",
+        STATUS_CODE == 200 and TOTAL_APIM_EVENTS > 0 and AVG_RSP_TIME_APPGW >= 1000, "🟡 SLOW",
+        STATUS_CODE == 200 and TOTAL_APIM_EVENTS == 0, "🟠 NO_APIM",
+        STATUS_CODE >= 400, "🔴 ERROR",
+        "🟡 WARNING"
+    ),
+    
+    // 🎯 Formato del routing rate para visualización
+    APIM_ROUTING_DISPLAY = strcat(APIM_ROUTING_RATE, "%")
+
+| project 
+    HTTP_METHOD,
+    STATUS_CODE,
+    TOTAL_APPGW_EVENTS,
+    TOTAL_APIM_EVENTS,
+    AVG_RSP_TIME_APPGW = case(AVG_RSP_TIME_APPGW == 0, 0.0, AVG_RSP_TIME_APPGW),
+    AVG_RESP_TIME_APIM = case(AVG_RESP_TIME_APIM == 0, 0.0, AVG_RESP_TIME_APIM),
+    
+    // 📈 Columnas adicionales para análisis profundo
+    CIRCUIT_HEALTH,
+    APIM_ROUTING_RATE = APIM_ROUTING_DISPLAY,
+    MAX_RSP_TIME_APPGW,
+    API_REQUESTS,
+    FUNCTION_REQUESTS,
+    VM_REQUESTS
+    
+| order by 
+| order by 
+    case(STATUS_CODE between (200 .. 299), 1, STATUS_CODE >= 400, 2, 3), // Priorizar 2xx, luego 4xx/5xx, luego otros
+    HTTP_METHOD asc, 
+    STATUS_CODE asc
+| union (
+    AzureDiagnostics
+    | where ResourceProvider == "MICROSOFT.NETWORK" and Category == "ApplicationGatewayAccessLog"
+    | where TimeGenerated >= ago(1h)
+    | extend 
+        STATUS_CODE = toint(httpStatus_d),
+        RESPONSE_TIME = timeTaken_d,
+        BACKEND_POOL = backendPoolName_s
+    | where isnotempty(httpMethod_s) and isnotempty(STATUS_CODE)
+    | extend IS_APIM_ROUTED = case(BACKEND_POOL contains "apim", true, false)
+    | summarize 
+        TotalEvents = count(),
+        TotalApimEvents = countif(IS_APIM_ROUTED == true),
+        OverallAvgAppGw = round(avg(RESPONSE_TIME), 1),
+        OverallAvgApim = round(avgif(RESPONSE_TIME, IS_APIM_ROUTED == true), 1),
+        SuccessEvents = countif(STATUS_CODE between (200 .. 299)),
+        ErrorEvents = countif(STATUS_CODE >= 400)
+    | extend
+        SuccessRate = round((SuccessEvents * 100.0) / TotalEvents, 1),
+        ApimRoutingRate = round((TotalApimEvents * 100.0) / TotalEvents, 1),
+        OverallAvgApim = case(isnull(OverallAvgApim) or isnan(OverallAvgApim), 0.0, OverallAvgApim)
+    | project 
+        HTTP_METHOD = "📊 SUMMARY",
+        STATUS_CODE = 0,
+        TOTAL_APPGW_EVENTS = TotalEvents,
+        TOTAL_APIM_EVENTS = TotalApimEvents,
+        AVG_RSP_TIME_APPGW = OverallAvgAppGw,
+        AVG_RESP_TIME_APIM = OverallAvgApim,
+        CIRCUIT_HEALTH = case(
+            SuccessRate >= 95, "🟢 EXCELLENT",
+            SuccessRate >= 85, "🟡 GOOD",
+            SuccessRate >= 70, "🟠 WARNING", 
+            "🔴 CRITICAL"
+        ),
+        APIM_ROUTING_RATE = strcat(ApimRoutingRate, "%"),
+        MAX_RSP_TIME_APPGW = 0.0,
+        API_REQUESTS = SuccessEvents,
+        FUNCTION_REQUESTS = ErrorEvents,
+        VM_REQUESTS = 0
+)
+| order by 
+    case(HTTP_METHOD == "📊 SUMMARY", 0, 1),
+    case(STATUS_CODE between (200 .. 299), 1, STATUS_CODE >= 400, 2, 3),
+    HTTP_METHOD asc, 
+    STATUS_CODE asc

@@ -306,6 +306,27 @@ variable "bye_function_policy_xml_path" {
 }
 
 # ---------------------------
+# APIM API SHORTCUTS VARIABLES (for Application Gateway integration)
+# ---------------------------
+variable "enable_api_shortcuts" {
+  description = "Enable API shortcuts for Application Gateway integration"
+  type        = bool
+  default     = true
+}
+
+variable "api_hello_shortcut_url_template" {
+  description = "URL template for /api/hello shortcut"
+  type        = string
+  default     = "/functions/api/hello"
+}
+
+variable "api_bye_shortcut_url_template" {
+  description = "URL template for /api/bye shortcut"
+  type        = string
+  default     = "/bye/api/bye"
+}
+
+# ---------------------------
 # APPLICATION GATEWAY VARIABLES
 # ---------------------------
 variable "appgw_name" {

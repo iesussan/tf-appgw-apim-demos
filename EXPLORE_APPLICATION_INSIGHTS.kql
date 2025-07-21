@@ -1,0 +1,73 @@
+// =============================================================================
+// 🔍 EXPLORAR DATOS DISPONIBLES EN APPLICATION INSIGHTS
+// =============================================================================
+
+// PASO 1: Ver todas las tablas disponibles
+union withsource=TableName *
+| distinct TableName
+| sort by TableName asc
+
+// PASO 2: Explorar la tabla 'requests' (más común)
+requests
+| take 10
+| project timestamp, url, resultCode, client_IP, cloud_RoleName, cloud_RoleInstance, operation_Name
+
+// PASO 3: Ver qué roles/componentes tienes
+requests
+| where timestamp > ago(24h)
+| distinct cloud_RoleName, cloud_RoleInstance
+| sort by cloud_RoleName
+
+// PASO 4: Explorar dependencies (llamadas entre servicios)
+dependencies
+| take 10
+| project timestamp, name, target, resultCode, type, cloud_RoleName
+
+// PASO 5: Ver si tienes traces (logs customizados)
+traces
+| take 10
+| project timestamp, message, severityLevel, cloud_RoleName
+
+// PASO 6: Explorar customEvents (si los hay)
+customEvents  
+| take 10
+| project timestamp, name, customDimensions, cloud_RoleName
+
+// =============================================================================
+// 🔍 CONSULTA SIMPLIFICADA PARA EMPEZAR
+// =============================================================================
+
+// Ver todo el tráfico de las últimas 4 horas
+requests
+| where timestamp > ago(4h)
+| extend statusGroup = case(
+    toint(resultCode) between (200 .. 299), "2xx ✅",
+    toint(resultCode) between (400 .. 499), "4xx ❌", 
+    toint(resultCode) between (500 .. 599), "5xx 💥",
+    "otros"
+)
+| summarize 
+    count = count(),
+    avg_duration = avg(duration),
+    unique_ips = dcount(client_IP)
+    by cloud_RoleName, statusGroup, bin(timestamp, 15m)
+| render timechart
+
+// =============================================================================
+// 🔍 ANÁLISIS POR URL/ENDPOINT
+// =============================================================================
+
+// Top URLs por volumen y errores
+requests
+| where timestamp > ago(24h)
+| extend 
+    cleanUrl = extract(@"([^?]+)", 1, url),
+    statusCode = toint(resultCode)
+| summarize 
+    requests = count(),
+    errors = countif(statusCode >= 400),
+    avg_duration_ms = avg(duration),
+    unique_clients = dcount(client_IP)
+    by cleanUrl, cloud_RoleName
+| extend error_rate = round((errors * 100.0) / requests, 2)
+| top 20 by requests desc

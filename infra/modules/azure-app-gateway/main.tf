@@ -92,10 +92,11 @@ resource "azurerm_application_gateway" "appgw" {
   }
 
   # URL Path Map for path-based routing
+  # CONFIGURACIÓN ACTUALIZADA: Default backend es APIM (clave del éxito)
   url_path_map {
     name                               = var.path_map_name
-    default_backend_address_pool_name  = var.backend_pool_vm1_name
-    default_backend_http_settings_name = var.http_settings_name
+    default_backend_address_pool_name  = var.backend_pool_apim_name
+    default_backend_http_settings_name = var.apim_http_settings_name
 
     path_rule {
       name                       = var.vm1_path_rule_name
@@ -113,25 +114,13 @@ resource "azurerm_application_gateway" "appgw" {
       rewrite_rule_set_name      = var.rewrite_rule_set_name
     }
 
+    # PATH RULE CONSOLIDADO: /api/* con rewrite rules para hello y bye
     path_rule {
-      name                       = var.api_path_rule_name
-      paths                      = var.api_paths
+      name                       = "api-functions-path"
+      paths                      = ["/api/*"]
       backend_address_pool_name  = var.backend_pool_apim_name
       backend_http_settings_name = var.apim_http_settings_name
-    }
-
-    path_rule {
-      name                       = var.functions_path_rule_name
-      paths                      = var.functions_paths
-      backend_address_pool_name  = var.backend_pool_apim_name
-      backend_http_settings_name = var.apim_http_settings_name
-    }
-
-    path_rule {
-      name                       = "bye-path"
-      paths                      = ["/bye", "/bye/*"]
-      backend_address_pool_name  = var.backend_pool_apim_name
-      backend_http_settings_name = var.apim_http_settings_name
+      rewrite_rule_set_name      = "api-rewrite-rules"
     }
   }
 
@@ -144,7 +133,7 @@ resource "azurerm_application_gateway" "appgw" {
     priority           = var.routing_rule_priority
   }
 
-  # Rewrite Rule Set for removing paths /vm1 and /vm2
+  # Rewrite Rule Set for VM paths
   rewrite_rule_set {
     name = var.rewrite_rule_set_name
     
@@ -183,6 +172,49 @@ resource "azurerm_application_gateway" "appgw" {
         path         = var.vm2_rewrite_path
         query_string = "{var_query_string}"
         reroute      = false
+      }
+    }
+  }
+
+  # NUEVO: Rewrite Rule Set para API transformations (basado en configuración exitosa)
+  rewrite_rule_set {
+    name = "api-rewrite-rules"
+    
+    # Rule para /api/hello -> /functions/api/hello
+    rewrite_rule {
+      name          = "hello-api-rewrite"
+      rule_sequence = 100
+      
+      condition {
+        variable    = "var_uri_path"
+        pattern     = "^/api/hello.*"
+        ignore_case = true
+        negate      = false
+      }
+      
+      url {
+        path         = "/functions/api/hello"
+        query_string = "{var_query_string}"
+        reroute      = true
+      }
+    }
+    
+    # Rule para /api/bye -> /bye/api/bye
+    rewrite_rule {
+      name          = "bye-api-rewrite"
+      rule_sequence = 200
+      
+      condition {
+        variable    = "var_uri_path"
+        pattern     = "^/api/bye.*"
+        ignore_case = true
+        negate      = false
+      }
+      
+      url {
+        path         = "/bye/api/bye"
+        query_string = "{var_query_string}"
+        reroute      = true
       }
     }
   }

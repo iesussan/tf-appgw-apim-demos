@@ -1,0 +1,111 @@
+// =============================================================================
+// CONSULTA UNIFICADA: Application Gateway + APIM Traffic Analysis
+// Flujo: AppGW -> APIM -> Function App
+// Objetivo: Vista única con códigos de respuesta consolidados
+// =============================================================================
+
+// 🔍 PASO 1: Tráfico de Application Gateway (desde AzureDiagnostics)
+let AppGwRequests = AzureDiagnostics
+| where ResourceProvider == "MICROSOFT.NETWORK" and Category == "ApplicationGatewayAccessLog"
+| extend 
+    clientIP = clientIP_s,
+    uri = requestUri_s,
+    gatewayStatus = toint(httpStatus_d),
+    timeAppGw = TimeGenerated,
+    host = instanceId_s,
+    method = httpMethod_s,
+    userAgent = userAgent_s,
+    backendPoolName = backendPoolName_s,
+    serverRouted = serverRouted_s,
+    serverStatus = serverStatus_s,
+    responseTime = timeTaken_d
+| where isnotempty(uri) and isnotempty(clientIP)
+| project timeAppGw, uri, clientIP, gatewayStatus, host, method, userAgent, backendPoolName, serverRouted, serverStatus, responseTime;
+
+// 🔍 PASO 2: Tráfico de API Management (desde AzureDiagnostics - si está disponible)
+// Nota: Esta sección se puede habilitar cuando APIM tenga diagnostic settings configurados
+let ApimRequests = AzureDiagnostics
+| where ResourceProvider == "MICROSOFT.APIMANAGEMENT" and isnotempty(Category)
+| extend 
+    uri = requestUri_s,
+    apimStatus = toint(httpStatus_d),
+    timeApim = TimeGenerated,
+    clientIP = clientIP_s,
+    method = httpMethod_s
+| where isnotempty(uri) and isnotempty(clientIP)
+| project timeApim, uri, clientIP, apimStatus, method;
+
+// 🔗 PASO 3: Análisis unificado (principalmente Application Gateway por ahora)
+let timeWindowSeconds = 300; // Ventana de correlación de 5 minutos (300 segundos)
+
+AppGwRequests
+| join kind=leftouter (
+    ApimRequests
+    | extend joinKey = strcat(clientIP, "|", extract(@"([^?]+)", 1, uri)) // URI sin query params
+) on $left.clientIP == $right.clientIP
+| where abs(datetime_diff('second', timeAppGw, timeApim)) <= timeWindowSeconds
+| extend
+    // 📊 Grupos de status para Application Gateway
+    statusGroupGateway = case(
+        gatewayStatus between (200 .. 299), "2xx ✅",
+        gatewayStatus between (300 .. 399), "3xx ↩️",
+        gatewayStatus between (400 .. 499), "4xx ❌",
+        gatewayStatus between (500 .. 599), "5xx 💥",
+        "otros ❓"
+    ),
+    // 📊 Grupos de status para APIM
+    statusGroupApim = case(
+        apimStatus between (200 .. 299), "2xx ✅",
+        apimStatus between (300 .. 399), "3xx ↩️", 
+        apimStatus between (400 .. 499), "4xx ❌",
+        apimStatus between (500 .. 599), "5xx 💥",
+        isempty(apimStatus), "Sin APIM 🔍",
+        "otros ❓"
+    ),
+    // 🕐 Latencia entre componentes
+    latencyMs = datetime_diff('millisecond', timeApim, timeAppGw),
+    
+    // 🎯 URI limpia para análisis
+    cleanUri = extract(@"([^?]+)", 1, uri),
+    
+    // 🔍 Identificar tipo de endpoint
+    endpointType = case(
+        uri contains "/api/hello", "API Hello 👋",
+        uri contains "/api/bye", "API Bye 👋", 
+        uri contains "/functions", "Functions 🔧",
+        uri contains "/bye", "Bye Function 🔧",
+        "Other 📄"
+    ),
+    
+    // 🌐 Backend utilizado por AppGW
+    backendUsed = case(
+        backendPoolName contains "apim", "APIM Backend 🏗️",
+        backendPoolName contains "vm", "VM Backend 💻",
+        isempty(backendPoolName), "No Backend ⚠️",
+        strcat("Backend: ", backendPoolName)
+    ),
+    
+    // 🔍 Server routing info
+    routingInfo = case(
+        isnotempty(serverRouted) and isnotempty(serverStatus), 
+        strcat("Server: ", serverRouted, " (", serverStatus, ")"),
+        isnotempty(serverRouted), strcat("Server: ", serverRouted),
+        "No routing info"
+    )
+| project 
+    timeAppGw, 
+    timeApim, 
+    cleanUri,
+    endpointType,
+    clientIP, 
+    method,
+    gatewayStatus, 
+    statusGroupGateway, 
+    apimStatus, 
+    statusGroupApim,
+    latencyMs,
+    host,
+    backendUsed,
+    routingInfo,
+    responseTime
+| order by timeAppGw desc

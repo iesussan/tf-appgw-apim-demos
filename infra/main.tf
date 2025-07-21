@@ -188,6 +188,11 @@ module "apim" {
   hello_function_policy_xml_content = file("${path.module}/${var.hello_function_policy_xml_path}")
   bye_function_policy_xml_content   = file("${path.module}/${var.bye_function_policy_xml_path}")
 
+  # API Shortcuts for Application Gateway integration
+  enable_api_shortcuts           = var.enable_api_shortcuts
+  api_hello_shortcut_url_template = var.api_hello_shortcut_url_template
+  api_bye_shortcut_url_template   = var.api_bye_shortcut_url_template
+
   tags = {
     Environment = var.environment_tag
     Purpose     = "APIManagement"

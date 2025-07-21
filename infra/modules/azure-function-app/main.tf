@@ -56,22 +56,45 @@ resource "azurerm_linux_function_app" "function_app" {
       "FUNCTIONS_WORKER_RUNTIME" = var.functions_worker_runtime
       "WEBSITE_NODE_DEFAULT_VERSION" = var.website_node_default_version
       "FUNCTIONS_EXTENSION_VERSION" = var.functions_extension_version
+      # Configuración crítica para deployment via zip package
+      "WEBSITE_RUN_FROM_PACKAGE" = "1"
+      "WEBSITE_MOUNT_ENABLED" = "1"
     },
     var.additional_app_settings
   )
 
+  # Ignore changes to deployment-related settings to prevent terraform from breaking deployments
+  lifecycle {
+    ignore_changes = [
+      app_settings["WEBSITE_RUN_FROM_PACKAGE"],
+      app_settings["WEBSITE_MOUNT_ENABLED"],
+      # Ignore authentication settings that Azure may modify
+      ftp_publish_basic_authentication_enabled,
+      webdeploy_publish_basic_authentication_enabled
+    ]
+  }
+
   # Provisioner for deployment (only if enabled)
   provisioner "local-exec" {
     command = <<-EOT
-      if [ "${var.enable_auto_deploy}" = "true" ]; then
-        echo "🚀 Desplegando código de Azure Function..."
+      if [ "${var.enable_auto_deploy}" = "true" ] && [ -f "${var.function_code_path}/deploy.sh" ]; then
+        echo "🚀 Desplegando código de Azure Function usando deploy.sh..."
+        cd ${var.function_code_path}
+        chmod +x deploy.sh
+        echo "Esperando que la Function App esté lista..."
+        sleep 45
+        ./deploy.sh ${self.name}
+        echo "✅ Deployment completado para ${self.name}"
+      elif [ "${var.enable_auto_deploy}" = "true" ]; then
+        echo "🚀 Desplegando código de Azure Function usando func tools..."
         cd ${var.function_code_path}
         npm install
         echo "Esperando que la Function App esté lista..."
         sleep 30
         func azure functionapp publish ${self.name} --javascript
+        echo "✅ Deployment completado para ${self.name}"
       else
-        echo "Auto-deploy deshabilitado"
+        echo "Auto-deploy deshabilitado para ${self.name}"
       fi
     EOT
     

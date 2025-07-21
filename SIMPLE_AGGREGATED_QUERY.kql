@@ -1,0 +1,29 @@
+// =============================================================================
+// CONSULTA KQL SIMPLE: Formato exacto solicitado
+// HTTP_METHOD|STATUS_CODE|TOTAL_APPGW_EVENTS|TOTAL_APIM_EVENTS|AVG_RSP_TIME(APPGW)|AVG_RESP_TIME(APIM)
+// =============================================================================
+
+AzureDiagnostics
+| where ResourceProvider == "MICROSOFT.NETWORK" and Category == "ApplicationGatewayAccessLog"
+| where TimeGenerated >= ago(2h)
+| extend 
+    HTTP_METHOD = httpMethod_s,
+    STATUS_CODE = toint(httpStatus_d),
+    RESPONSE_TIME = timeTaken_d,
+    BACKEND_POOL = backendPoolName_s
+| where isnotempty(HTTP_METHOD) and isnotempty(STATUS_CODE)
+| extend IS_APIM_ROUTED = case(BACKEND_POOL contains "apim", true, false)
+| summarize 
+    TOTAL_APPGW_EVENTS = count(),
+    TOTAL_APIM_EVENTS = countif(IS_APIM_ROUTED == true),
+    AVG_RSP_TIME_APPGW = round(avg(RESPONSE_TIME), 1),
+    AVG_RESP_TIME_APIM = round(avgif(RESPONSE_TIME, IS_APIM_ROUTED == true), 1)
+by HTTP_METHOD, STATUS_CODE
+| project 
+    HTTP_METHOD,
+    STATUS_CODE, 
+    TOTAL_APPGW_EVENTS,
+    TOTAL_APIM_EVENTS,
+    AVG_RSP_TIME_APPGW = case(isnull(AVG_RSP_TIME_APPGW), 0.0, AVG_RSP_TIME_APPGW),
+    AVG_RESP_TIME_APIM = case(isnull(AVG_RESP_TIME_APIM), 0.0, AVG_RESP_TIME_APIM)
+| order by HTTP_METHOD asc, STATUS_CODE asc
