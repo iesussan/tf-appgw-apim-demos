@@ -104,7 +104,13 @@ variable "function_proxy_method" {
 variable "function_proxy_url_template" {
   description = "URL template for the function proxy"
   type        = string
-  default     = "/{*path}"
+  default     = "/hello-function"
+}
+
+variable "bye_function_proxy_url_template" {
+  description = "URL template for the bye function proxy"
+  type        = string
+  default     = "/bye-function"
 }
 
 variable "function_proxy_description" {
@@ -159,6 +165,18 @@ variable "enable_bye_function" {
 
 variable "bye_function_app_url" {
   description = "URL of the bye function app"
+  type        = string
+  default     = ""
+}
+
+variable "hello_function_policy_xml_content" {
+  description = "XML content for hello-function policy"
+  type        = string
+  default     = ""
+}
+
+variable "bye_function_policy_xml_content" {
+  description = "XML content for bye-function policy"
   type        = string
   default     = ""
 }

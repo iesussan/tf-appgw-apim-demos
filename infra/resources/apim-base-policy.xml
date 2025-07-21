@@ -3,7 +3,7 @@
     <inbound>
         <base />
         <!-- Reescribir URL: /functions/hello-function -> /api/hello-function -->
-        <rewrite-uri template="/api/@(context.Request.MatchedParameters["path"])" copy-unmatched-params="true" />
+        <rewrite-uri template="/api/hello-function" copy-unmatched-params="true" />
         <set-header name="Content-Type" exists-action="override">
             <value>application/json</value>
         </set-header>

@@ -263,7 +263,7 @@ variable "api_paths" {
 variable "functions_paths" {
   description = "Paths for functions routing"
   type        = list(string)
-  default     = ["/functions", "/functions/*"]
+  default     = ["/api/hello", "/api/hello/*", "/api/bye", "/api/bye/*"]
 }
 
 # Routing Rule

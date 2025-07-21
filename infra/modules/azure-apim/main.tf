@@ -29,14 +29,14 @@ resource "azurerm_api_management_api" "function_api" {
   service_url = var.function_app_url
 }
 
-# Wildcard operation to capture all routes
-resource "azurerm_api_management_api_operation" "function_proxy" {
-  operation_id        = var.function_proxy_operation_id
+# Operations for different HTTP methods
+resource "azurerm_api_management_api_operation" "function_proxy_get" {
+  operation_id        = "function-proxy-get"
   api_name            = azurerm_api_management_api.function_api.name
   api_management_name = azurerm_api_management.apim.name
   resource_group_name = var.resource_group_name
-  display_name        = var.function_proxy_display_name
-  method              = var.function_proxy_method
+  display_name        = "Function Proxy GET"
+  method              = "GET"
   url_template        = var.function_proxy_url_template
   description         = var.function_proxy_description
 
@@ -49,14 +49,70 @@ resource "azurerm_api_management_api_operation" "function_proxy" {
   }
 }
 
-# Policy for the Function proxy operation
-resource "azurerm_api_management_api_operation_policy" "function_proxy_policy" {
+resource "azurerm_api_management_api_operation" "function_proxy_post" {
+  operation_id        = "function-proxy-post"
   api_name            = azurerm_api_management_api.function_api.name
   api_management_name = azurerm_api_management.apim.name
   resource_group_name = var.resource_group_name
-  operation_id        = azurerm_api_management_api_operation.function_proxy.operation_id
+  display_name        = "Function Proxy POST"
+  method              = "POST"
+  url_template        = var.function_proxy_url_template
+  description         = var.function_proxy_description
 
-  xml_content = var.policy_xml_content
+  response {
+    status_code = 200
+    description = "Successful response"
+    representation {
+      content_type = "application/json"
+    }
+  }
+}
+
+resource "azurerm_api_management_api_operation" "function_proxy_put" {
+  operation_id        = "function-proxy-put"
+  api_name            = azurerm_api_management_api.function_api.name
+  api_management_name = azurerm_api_management.apim.name
+  resource_group_name = var.resource_group_name
+  display_name        = "Function Proxy PUT"
+  method              = "PUT"
+  url_template        = var.function_proxy_url_template
+  description         = var.function_proxy_description
+
+  response {
+    status_code = 200
+    description = "Successful response"
+    representation {
+      content_type = "application/json"
+    }
+  }
+}
+
+resource "azurerm_api_management_api_operation" "function_proxy_delete" {
+  operation_id        = "function-proxy-delete"
+  api_name            = azurerm_api_management_api.function_api.name
+  api_management_name = azurerm_api_management.apim.name
+  resource_group_name = var.resource_group_name
+  display_name        = "Function Proxy DELETE"
+  method              = "DELETE"
+  url_template        = var.function_proxy_url_template
+  description         = var.function_proxy_description
+
+  response {
+    status_code = 200
+    description = "Successful response"
+    representation {
+      content_type = "application/json"
+    }
+  }
+}
+
+# Policy for the Function proxy operations
+# Policy única para la API de hello function
+resource "azurerm_api_management_api_policy" "hello_function_api_policy" {
+  api_name            = azurerm_api_management_api.function_api.name
+  api_management_name = azurerm_api_management.apim.name
+  resource_group_name = var.resource_group_name
+  xml_content         = var.hello_function_policy_xml_content
 }
 
 # Backend for the Function App
@@ -94,17 +150,17 @@ resource "azurerm_api_management_api" "bye_function_api" {
   service_url         = var.bye_function_app_url
 }
 
-# Wildcard operation to capture all routes for bye function
-resource "azurerm_api_management_api_operation" "bye_function_proxy" {
+# Operations for different HTTP methods - Bye Function
+resource "azurerm_api_management_api_operation" "bye_function_proxy_get" {
   count               = var.enable_bye_function ? 1 : 0
-  operation_id        = "bye-function-proxy"
+  operation_id        = "bye-function-proxy-get"
   api_name            = azurerm_api_management_api.bye_function_api[0].name
   api_management_name = azurerm_api_management.apim.name
   resource_group_name = var.resource_group_name
-  display_name        = "Bye Function Proxy"
-  method              = "*"
-  url_template        = "/{*path}"
-  description         = "Proxy para todas las rutas y métodos de Bye Functions"
+  display_name        = "Bye Function Proxy GET"
+  method              = "GET"
+  url_template        = var.bye_function_proxy_url_template
+  description         = "Proxy para GET de Bye Functions"
 
   response {
     status_code = 200
@@ -115,56 +171,74 @@ resource "azurerm_api_management_api_operation" "bye_function_proxy" {
   }
 }
 
-# Policy for the Bye Function proxy operation
-resource "azurerm_api_management_api_operation_policy" "bye_function_proxy_policy" {
+resource "azurerm_api_management_api_operation" "bye_function_proxy_post" {
+  count               = var.enable_bye_function ? 1 : 0
+  operation_id        = "bye-function-proxy-post"
+  api_name            = azurerm_api_management_api.bye_function_api[0].name
+  api_management_name = azurerm_api_management.apim.name
+  resource_group_name = var.resource_group_name
+  display_name        = "Bye Function Proxy POST"
+  method              = "POST"
+  url_template        = var.bye_function_proxy_url_template
+  description         = "Proxy para POST de Bye Functions"
+
+  response {
+    status_code = 200
+    description = "Successful response"
+    representation {
+      content_type = "application/json"
+    }
+  }
+}
+
+resource "azurerm_api_management_api_operation" "bye_function_proxy_put" {
+  count               = var.enable_bye_function ? 1 : 0
+  operation_id        = "bye-function-proxy-put"
+  api_name            = azurerm_api_management_api.bye_function_api[0].name
+  api_management_name = azurerm_api_management.apim.name
+  resource_group_name = var.resource_group_name
+  display_name        = "Bye Function Proxy PUT"
+  method              = "PUT"
+  url_template        = var.bye_function_proxy_url_template
+  description         = "Proxy para PUT de Bye Functions"
+
+  response {
+    status_code = 200
+    description = "Successful response"
+    representation {
+      content_type = "application/json"
+    }
+  }
+}
+
+resource "azurerm_api_management_api_operation" "bye_function_proxy_delete" {
+  count               = var.enable_bye_function ? 1 : 0
+  operation_id        = "bye-function-proxy-delete"
+  api_name            = azurerm_api_management_api.bye_function_api[0].name
+  api_management_name = azurerm_api_management.apim.name
+  resource_group_name = var.resource_group_name
+  display_name        = "Bye Function Proxy DELETE"
+  method              = "DELETE"
+  url_template        = var.bye_function_proxy_url_template
+  description         = "Proxy para DELETE de Bye Functions"
+
+  response {
+    status_code = 200
+    description = "Successful response"
+    representation {
+      content_type = "application/json"
+    }
+  }
+}
+
+# Policy for the Bye Function proxy operations
+# Single API-level policy for bye function
+resource "azurerm_api_management_api_policy" "bye_function_api_policy" {
   count               = var.enable_bye_function ? 1 : 0
   api_name            = azurerm_api_management_api.bye_function_api[0].name
   api_management_name = azurerm_api_management.apim.name
   resource_group_name = var.resource_group_name
-  operation_id        = azurerm_api_management_api_operation.bye_function_proxy[0].operation_id
-
-  xml_content = <<-EOT
-    <?xml version="1.0" encoding="UTF-8"?>
-    <policies>
-        <inbound>
-            <base />
-            <!-- Reescribir URL: /bye/bye-function -> /api/bye-function -->
-            <rewrite-uri template="/api/@(context.Request.MatchedParameters["path"])" copy-unmatched-params="true" />
-            <set-header name="Content-Type" exists-action="override">
-                <value>application/json</value>
-            </set-header>
-            <set-header name="Accept" exists-action="override">
-                <value>application/json</value>
-            </set-header>
-        </inbound>
-        <backend>
-            <base />
-        </backend>
-        <outbound>
-            <base />
-            <!-- Headers CORS para permitir acceso desde cualquier origen -->
-            <set-header name="Access-Control-Allow-Origin" exists-action="override">
-                <value>*</value>
-            </set-header>
-            <set-header name="Access-Control-Allow-Methods" exists-action="override">
-                <value>GET, POST, PUT, DELETE, OPTIONS</value>
-            </set-header>
-            <set-header name="Access-Control-Allow-Headers" exists-action="override">
-                <value>Content-Type, Authorization, X-Requested-With</value>
-            </set-header>
-        </outbound>
-        <on-error>
-            <base />
-            <!-- Log de errores para debugging -->
-            <set-header name="X-Error-Source" exists-action="override">
-                <value>APIM-Bye-Functions-Proxy</value>
-            </set-header>
-            <set-header name="X-Requested-Path" exists-action="override">
-                <value>@(context.Request.MatchedParameters.GetValueOrDefault("path", "unknown"))</value>
-            </set-header>
-        </on-error>
-    </policies>
-  EOT
+  xml_content         = var.bye_function_policy_xml_content
 }
 
 # Backend for the Bye Function App

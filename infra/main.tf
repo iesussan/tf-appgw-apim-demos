@@ -10,8 +10,8 @@ resource "azurerm_resource_group" "rg" {
   location = var.location
 
   tags = {
-    Environment = "Demo"
-    Project     = "AppGW-APIM-Migration"
+    Environment = var.environment_tag
+    Project     = var.project_tag
   }
 }
 
@@ -25,17 +25,17 @@ module "networking" {
   resource_group_name = azurerm_resource_group.rg.name
   
   # Override defaults if needed
-  vnet_name                           = "vnet-appgw"
-  vnet_address_space                  = ["10.0.0.0/16"]
-  appgw_subnet_name                   = "subnet-appgw"
-  appgw_subnet_address_prefixes       = ["10.0.1.0/28"]
-  backend_subnet_name                 = "subnet-backend"
-  backend_subnet_address_prefixes     = ["10.0.2.0/24"]
-  appgw_nsg_name                      = "nsg-appgw-subnet"
-  backend_nsg_name                    = "nsg-backend-subnet"
+  vnet_name                           = var.vnet_name
+  vnet_address_space                  = var.vnet_address_space
+  appgw_subnet_name                   = var.appgw_subnet_name
+  appgw_subnet_address_prefixes       = var.appgw_subnet_address_prefixes
+  backend_subnet_name                 = var.backend_subnet_name
+  backend_subnet_address_prefixes     = var.backend_subnet_address_prefixes
+  appgw_nsg_name                      = var.appgw_nsg_name
+  backend_nsg_name                    = var.backend_nsg_name
 
   tags = {
-    Environment = "Demo"
+    Environment = var.environment_tag
     Purpose     = "Networking"
   }
 }
@@ -49,13 +49,13 @@ module "dns" {
   location            = var.location
   resource_group_name = azurerm_resource_group.rg.name
   
-  public_ip_name   = "pip-appgw"
-  dns_zone_name    = "mvillarreal.com"
-  api_record_name  = "api"
-  dns_ttl          = 300
+  public_ip_name   = var.public_ip_name
+  dns_zone_name    = var.dns_zone_name
+  api_record_name  = var.api_record_name
+  dns_ttl          = var.dns_ttl
 
   tags = {
-    Environment = "Demo"
+    Environment = var.environment_tag
     Purpose     = "DNS"
   }
 }
@@ -70,20 +70,20 @@ module "virtual_machines" {
   resource_group_name = azurerm_resource_group.rg.name
   subnet_id           = module.networking.backend_subnet_id
 
-  nic_vm1_name    = "nic-vm1"
-  nic_vm2_name    = "nic-vm2"
-  vm1_name        = "vm-backend-1"
-  vm2_name        = "vm-backend-2"
-  vm_size         = "Standard_B1s"
-  admin_username  = "azureuser"
-  admin_password  = "P@ssword1234!"
+  nic_vm1_name    = var.nic_vm1_name
+  nic_vm2_name    = var.nic_vm2_name
+  vm1_name        = var.vm1_name
+  vm2_name        = var.vm2_name
+  vm_size         = var.vm_size
+  admin_username  = var.admin_username
+  admin_password  = var.admin_password
   
   # Custom data for cloud-init
-  custom_data_vm1 = filebase64("${path.module}/resources/cloud-init-vm1.yaml")
-  custom_data_vm2 = filebase64("${path.module}/resources/cloud-init-vm2.yaml")
+  custom_data_vm1 = filebase64("${path.module}/${var.custom_data_vm1_path}")
+  custom_data_vm2 = filebase64("${path.module}/${var.custom_data_vm2_path}")
 
   tags = {
-    Environment = "Demo"
+    Environment = var.environment_tag
     Purpose     = "BackendVMs"
   }
 
@@ -100,15 +100,15 @@ module "function_app" {
   resource_group_name = azurerm_resource_group.rg.name
 
   storage_account_name         = ""  # Auto-generated
-  service_plan_name           = "plan-functions-demo"
+  service_plan_name           = var.hello_function_service_plan_name
   function_app_name           = ""  # Auto-generated
-  node_version                = "18"
-  functions_worker_runtime    = "node"
-  enable_auto_deploy          = true
-  function_code_path          = "${path.module}/../hello-function"
+  node_version                = var.node_version
+  functions_worker_runtime    = var.functions_worker_runtime
+  enable_auto_deploy          = var.enable_auto_deploy
+  function_code_path          = "${path.module}/${var.hello_function_code_path}"
 
   tags = {
-    Environment = "Demo"
+    Environment = var.environment_tag
     Purpose     = "FunctionApp"
   }
 }
@@ -120,15 +120,15 @@ module "bye_function_app" {
   resource_group_name = azurerm_resource_group.rg.name
 
   storage_account_name         = ""  # Auto-generated
-  service_plan_name           = "plan-bye-functions-demo"
+  service_plan_name           = var.bye_function_service_plan_name
   function_app_name           = ""  # Auto-generated
-  node_version                = "18"
-  functions_worker_runtime    = "node"
-  enable_auto_deploy          = true
-  function_code_path          = "${path.module}/../bye-function"
+  node_version                = var.node_version
+  functions_worker_runtime    = var.functions_worker_runtime
+  enable_auto_deploy          = var.enable_auto_deploy
+  function_code_path          = "${path.module}/${var.bye_function_code_path}"
 
   tags = {
-    Environment = "Demo"
+    Environment = var.environment_tag
     Purpose     = "ByeFunctionApp"
   }
 }
@@ -142,16 +142,16 @@ module "monitoring" {
   location            = var.location
   resource_group_name = azurerm_resource_group.rg.name
 
-  log_analytics_name    = "log-analytics-appgw"
-  app_insights_name     = "appinsights-appgw"
-  retention_days        = 30
+  log_analytics_name    = var.log_analytics_name
+  app_insights_name     = var.app_insights_name
+  retention_days        = var.monitoring_retention_days
   
   # Diagnósticos para Application Gateway se configuran al final
   application_gateway_id                     = module.application_gateway.application_gateway_id
-  enable_application_gateway_diagnostics     = true
+  enable_application_gateway_diagnostics     = var.enable_application_gateway_diagnostics
 
   tags = {
-    Environment = "Demo"
+    Environment = var.environment_tag
     Purpose     = "Monitoring"
   }
   
@@ -168,26 +168,28 @@ module "apim" {
   location            = var.location
   resource_group_name = azurerm_resource_group.rg.name
 
-  apim_name           = "apim-demo-appgw"
-  publisher_name      = "Demo Organization"
-  publisher_email     = "admin@mvillarreal.com"
-  sku_name            = "Developer_1"
+  apim_name           = var.apim_name
+  publisher_name      = var.apim_publisher_name
+  publisher_email     = var.apim_publisher_email
+  sku_name            = var.apim_sku_name
   function_app_url    = module.function_app.function_app_url
   
   # Bye Function App URL (conditional)
-  enable_bye_function  = true
+  enable_bye_function  = var.enable_bye_function
   bye_function_app_url = module.bye_function_app.function_app_url
 
   # API Configuration
-  function_api_name         = "functions-api"
-  function_api_display_name = "Azure Functions API"
-  function_api_path         = "functions"
+  function_api_name         = var.function_api_name
+  function_api_display_name = var.function_api_display_name
+  function_api_path         = var.function_api_path
   
-  # Policy content from file
-  policy_xml_content = file("${path.module}/resources/apim-base-policy.xml")
+  # Policy content from files
+  policy_xml_content                 = file("${path.module}/${var.apim_policy_xml_path}")
+  hello_function_policy_xml_content = file("${path.module}/${var.hello_function_policy_xml_path}")
+  bye_function_policy_xml_content   = file("${path.module}/${var.bye_function_policy_xml_path}")
 
   tags = {
-    Environment = "Demo"
+    Environment = var.environment_tag
     Purpose     = "APIManagement"
   }
 
@@ -204,7 +206,7 @@ module "application_gateway" {
   location            = var.location
   resource_group_name = azurerm_resource_group.rg.name
   
-  appgw_name    = "appgw-demo"
+  appgw_name    = var.appgw_name
   subnet_id     = module.networking.appgw_subnet_id
   public_ip_id  = module.dns.public_ip_id
 
@@ -214,10 +216,10 @@ module "application_gateway" {
   apim_hostname   = module.apim.apim_gateway_hostname
 
   # SKU and autoscaling
-  sku_name     = "Standard_v2"
-  sku_tier     = "Standard_v2"
-  min_capacity = 1
-  max_capacity = 3
+  sku_name     = var.appgw_sku_name
+  sku_tier     = var.appgw_sku_tier
+  min_capacity = var.appgw_min_capacity
+  max_capacity = var.appgw_max_capacity
 
   # Dependencies to ensure correct creation order
   dependencies = [
@@ -229,7 +231,7 @@ module "application_gateway" {
   ]
 
   tags = {
-    Environment = "Demo"
+    Environment = var.environment_tag
     Purpose     = "ApplicationGateway"
   }
 
