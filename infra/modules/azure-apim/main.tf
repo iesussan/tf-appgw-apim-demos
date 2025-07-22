@@ -108,11 +108,21 @@ resource "azurerm_api_management_api_operation" "function_proxy_delete" {
 
 # Policy for the Function proxy operations
 # Policy única para la API de hello function
+# Dependencias explícitas para evitar error 412 PreconditionFailed
 resource "azurerm_api_management_api_policy" "hello_function_api_policy" {
   api_name            = azurerm_api_management_api.function_api.name
   api_management_name = azurerm_api_management.apim.name
   resource_group_name = var.resource_group_name
   xml_content         = var.hello_function_policy_xml_content
+
+  # Esperar a que todas las operaciones estén completamente creadas
+  depends_on = [
+    azurerm_api_management_api_operation.function_proxy_get,
+    azurerm_api_management_api_operation.function_proxy_post,
+    azurerm_api_management_api_operation.function_proxy_put,
+    azurerm_api_management_api_operation.function_proxy_delete,
+    azurerm_api_management_api_operation.api_hello_shortcut
+  ]
 }
 
 # Backend for the Function App
@@ -233,12 +243,22 @@ resource "azurerm_api_management_api_operation" "bye_function_proxy_delete" {
 
 # Policy for the Bye Function proxy operations
 # Single API-level policy for bye function
+# Dependencias explícitas para evitar error 412 PreconditionFailed
 resource "azurerm_api_management_api_policy" "bye_function_api_policy" {
   count               = var.enable_bye_function ? 1 : 0
   api_name            = azurerm_api_management_api.bye_function_api[0].name
   api_management_name = azurerm_api_management.apim.name
   resource_group_name = var.resource_group_name
   xml_content         = var.bye_function_policy_xml_content
+
+  # Esperar a que todas las operaciones estén completamente creadas
+  depends_on = [
+    azurerm_api_management_api_operation.bye_function_proxy_get,
+    azurerm_api_management_api_operation.bye_function_proxy_post,
+    azurerm_api_management_api_operation.bye_function_proxy_put,
+    azurerm_api_management_api_operation.bye_function_proxy_delete,
+    azurerm_api_management_api_operation.api_bye_shortcut
+  ]
 }
 
 # Backend for the Bye Function App
@@ -301,5 +321,39 @@ resource "azurerm_api_management_api_operation" "api_bye_shortcut" {
     representation {
       content_type = "application/json"
     }
+  }
+}
+
+# ---------------------------
+# DIAGNOSTIC SETTINGS
+# Envío de logs y métricas al Log Analytics workspace
+# ---------------------------
+
+resource "azurerm_monitor_diagnostic_setting" "apim_diagnostics" {
+  count                          = var.enable_diagnostic_settings ? 1 : 0
+  name                          = "${var.apim_name}-diagnostics"
+  target_resource_id            = azurerm_api_management.apim.id
+  log_analytics_workspace_id    = var.log_analytics_workspace_id
+
+  # APIM Gateway Logs (los más importantes para correlacionar con AppGW)
+  enabled_log {
+    category = "GatewayLogs"
+  }
+
+  # APIM Developer Portal Audit Logs
+  enabled_log {
+    category = "DeveloperPortalAuditLogs"
+  }
+
+  # Todas las métricas de APIM
+  metric {
+    category = "AllMetrics"
+    enabled  = true
+  }
+
+  lifecycle {
+    ignore_changes = [
+      log_analytics_workspace_id
+    ]
   }
 }

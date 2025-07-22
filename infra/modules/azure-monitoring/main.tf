@@ -24,31 +24,3 @@ resource "azurerm_application_insights" "app_insights" {
 
   tags = var.tags
 }
-
-# Diagnostic Settings for Application Gateway
-resource "azurerm_monitor_diagnostic_setting" "appgw_diagnostics" {
-  count                      = var.enable_application_gateway_diagnostics ? 1 : 0
-  name                       = var.diagnostic_setting_name
-  target_resource_id         = var.application_gateway_id
-  log_analytics_workspace_id = azurerm_log_analytics_workspace.log_workspace.id
-
-  # Application Gateway Access Logs
-  enabled_log {
-    category = "ApplicationGatewayAccessLog"
-  }
-
-  # Application Gateway Performance Logs
-  enabled_log {
-    category = "ApplicationGatewayPerformanceLog"
-  }
-
-  # Application Gateway Firewall Logs
-  enabled_log {
-    category = "ApplicationGatewayFirewallLog"
-  }
-
-  # Application Gateway Metrics
-  metric {
-    category = "AllMetrics"
-  }
-}

@@ -230,12 +230,6 @@ variable "monitoring_retention_days" {
   default     = 30
 }
 
-variable "enable_application_gateway_diagnostics" {
-  description = "Enable diagnostics for Application Gateway"
-  type        = bool
-  default     = true
-}
-
 # ---------------------------
 # API MANAGEMENT VARIABLES
 # ---------------------------

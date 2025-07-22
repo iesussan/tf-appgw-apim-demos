@@ -52,6 +52,22 @@ variable "public_ip_id" {
   type        = string
 }
 
+# ---------------------------
+# MONITORING VARIABLES
+# ---------------------------
+
+variable "log_analytics_workspace_id" {
+  description = "ID of the Log Analytics workspace for diagnostic settings. Required when enable_diagnostic_settings is true."
+  type        = string
+  default     = ""
+}
+
+variable "enable_diagnostic_settings" {
+  description = "Enable diagnostic settings for Application Gateway"
+  type        = bool
+  default     = true
+}
+
 variable "gateway_ip_config_name" {
   description = "Name of the gateway IP configuration"
   type        = string

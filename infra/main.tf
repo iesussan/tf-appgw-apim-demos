@@ -134,7 +134,7 @@ module "bye_function_app" {
 }
 
 # ---------------------------
-# FASE 5: MONITORING (Independiente)
+# FASE 5: MONITORING (Independiente - creado temprano)
 # ---------------------------
 module "monitoring" {
   source = "./modules/azure-monitoring"
@@ -145,17 +145,11 @@ module "monitoring" {
   log_analytics_name    = var.log_analytics_name
   app_insights_name     = var.app_insights_name
   retention_days        = var.monitoring_retention_days
-  
-  # Diagnósticos para Application Gateway se configuran al final
-  application_gateway_id                     = module.application_gateway.application_gateway_id
-  enable_application_gateway_diagnostics     = var.enable_application_gateway_diagnostics
 
   tags = {
     Environment = var.environment_tag
     Purpose     = "Monitoring"
   }
-  
-  depends_on = [module.application_gateway]
 }
 
 # ---------------------------
@@ -193,12 +187,16 @@ module "apim" {
   api_hello_shortcut_url_template = var.api_hello_shortcut_url_template
   api_bye_shortcut_url_template   = var.api_bye_shortcut_url_template
 
+  # Monitoring configuration
+  log_analytics_workspace_id = module.monitoring.log_analytics_workspace_id
+  enable_diagnostic_settings = true
+
   tags = {
     Environment = var.environment_tag
     Purpose     = "APIManagement"
   }
 
-  depends_on = [module.function_app, module.bye_function_app]
+  depends_on = [module.function_app, module.bye_function_app, module.monitoring]
 }
 
 # ---------------------------
@@ -226,6 +224,10 @@ module "application_gateway" {
   min_capacity = var.appgw_min_capacity
   max_capacity = var.appgw_max_capacity
 
+  # Monitoring configuration
+  log_analytics_workspace_id = module.monitoring.log_analytics_workspace_id
+  enable_diagnostic_settings = true
+
   # Dependencies to ensure correct creation order
   dependencies = [
     module.dns.public_ip_id,
@@ -244,7 +246,8 @@ module "application_gateway" {
     module.networking,
     module.dns,
     module.virtual_machines,
-    module.apim
+    module.apim,
+    module.monitoring
   ]
 }
 

@@ -223,3 +223,42 @@ resource "azurerm_application_gateway" "appgw" {
 
   tags = var.tags
 }
+
+# ---------------------------
+# DIAGNOSTIC SETTINGS
+# Envío de logs y métricas al Log Analytics workspace
+# ---------------------------
+
+resource "azurerm_monitor_diagnostic_setting" "appgw_diagnostics" {
+  count                          = var.enable_diagnostic_settings ? 1 : 0
+  name                          = "${var.appgw_name}-diagnostics"
+  target_resource_id            = azurerm_application_gateway.appgw.id
+  log_analytics_workspace_id    = var.log_analytics_workspace_id
+
+  # Application Gateway Access Logs (los más importantes para nuestros KQL)
+  enabled_log {
+    category = "ApplicationGatewayAccessLog"
+  }
+
+  # Application Gateway Performance Logs
+  enabled_log {
+    category = "ApplicationGatewayPerformanceLog"
+  }
+
+  # Application Gateway Firewall Logs
+  enabled_log {
+    category = "ApplicationGatewayFirewallLog"
+  }
+
+  # Todas las métricas de Application Gateway
+  metric {
+    category = "AllMetrics"
+    enabled  = true
+  }
+
+  lifecycle {
+    ignore_changes = [
+      log_analytics_workspace_id
+    ]
+  }
+}

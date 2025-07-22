@@ -1,0 +1,51 @@
+// ================================================================================
+// MONITOREO DEL CIRCUITO APPGW -> APIM - VISTA GRÁFICA
+// Consulta optimizada para visualización en gráficos de líneas/barras
+// ================================================================================
+
+AzureDiagnostics
+| where TimeGenerated > ago(30m)
+| where Category == "GatewayLogs" 
+| where isnotnull(method_s) and isnotnull(responseCode_d)
+| extend 
+    HttpMethod = method_s,
+    StatusCategory = case(
+        responseCode_d >= 200 and responseCode_d < 300, "2XX Success",
+        responseCode_d >= 400 and responseCode_d < 500, "4XX Client Error",
+        responseCode_d >= 500, "5XX Server Error",
+        "Other"
+    ),
+    ResponseTime = todouble(DurationMs),
+    Service = "APIM"
+| where StatusCategory != "Other" and ResponseTime >= 0
+| summarize 
+    RequestCount = count(),
+    AvgResponseTime = round(avg(ResponseTime), 2),
+    MaxResponseTime = round(max(ResponseTime), 2)
+    by bin(TimeGenerated, 5m), StatusCategory, Service
+| order by TimeGenerated asc, Service asc
+
+// CONFIGURACIÓN PARA WORKBOOKS:
+// 
+// 📊 TIPO DE VISUALIZACIÓN RECOMENDADA:
+// - Line Chart: Para tendencias de tiempo de respuesta
+// - Stacked Column Chart: Para comparar volumen de requests
+// - Area Chart: Para mostrar distribución de códigos de estado
+//
+// 🎨 CONFIGURACIÓN DEL GRÁFICO:
+// - X-Axis: TimeGenerated
+// - Y-Axis: RequestCount (para volumen) o AvgResponseTime (para performance)
+// - Series: Service (APIM vs AppGW)
+// - Split By: StatusCategory (para mostrar códigos de estado)
+//
+// 🔧 SETTINGS RECOMENDADOS:
+// - Chart Type: Line Chart
+// - X-Axis Title: "Time"
+// - Y-Axis Title: "Requests/min" o "Response Time (ms)"
+// - Legend Position: Bottom
+// - Series Colors: Blue (APIM), Green (AppGW), Red (Errors)
+//
+// 📈 MÉTRICAS CLAVE PARA GRÁFICOS:
+// 1. Request Volume Over Time (RequestCount)
+// 2. Response Time Trend (AvgResponseTime)
+// 3. Error Rate Distribution (StatusCategory)

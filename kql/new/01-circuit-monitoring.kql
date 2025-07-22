@@ -1,0 +1,30 @@
+// ================================================================================
+// MONITOREO DEL CIRCUITO APPGW -> APIM
+// Consulta unificada para analizar el flujo completo de requests
+// ================================================================================
+
+AzureDiagnostics
+| where TimeGenerated > ago(30m)
+| where Category == "GatewayLogs" 
+| where isnotnull(method_s) and isnotnull(responseCode_d)
+| extend 
+    HttpMethod = method_s,
+    StatusCategory = case(
+        responseCode_d >= 200 and responseCode_d < 300, "2XX",
+        responseCode_d >= 400 and responseCode_d < 500, "4XX",
+        responseCode_d >= 500, "5XX",
+        "Other"
+    ),
+    ResponseTime = todouble(DurationMs)
+| where StatusCategory != "Other" and ResponseTime >= 0
+| summarize 
+    APIMRequestCount = count(),
+    APIMAvgResponseTime = round(avg(ResponseTime), 2),
+    APIMMinResponseTime = round(min(ResponseTime), 2),
+    APIMMaxResponseTime = round(max(ResponseTime), 2),
+    AppGWRequestCount = 0,
+    AppGWAvgResponseTime = 0.0,
+    AppGWMinResponseTime = 0.0,
+    AppGWMaxResponseTime = 0.0
+by HttpMethod, StatusCategory
+| order by HttpMethod, StatusCategory

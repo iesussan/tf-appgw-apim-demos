@@ -1,0 +1,27 @@
+// ================================================================================
+// ERROR QUOTA ANALYSIS - API MANAGEMENT
+// Análisis de errores y quotas por endpoint en APIM
+// ================================================================================
+
+AzureDiagnostics
+| where TimeGenerated > ago(30m)
+| where Category == "GatewayLogs"
+| where isnotnull(method_s) and isnotnull(responseCode_d)
+| extend 
+    HttpMethod = method_s,
+    Endpoint = strcat(coalesce(apiId_s, "unknown"), "/", coalesce(operationId_s, "unknown")),
+    StatusCategory = case(
+        responseCode_d >= 200 and responseCode_d < 300, "2XX",
+        responseCode_d >= 400 and responseCode_d < 500, "4XX",
+        responseCode_d >= 500, "5XX",
+        "Other"
+    ),
+    ResponseTime = todouble(DurationMs)
+| where StatusCategory != "Other" and ResponseTime >= 0
+| summarize 
+    RequestCount = count(),
+    APIMAvgResponseTime = round(avg(ResponseTime), 2),
+    APIMMinResponseTime = round(min(ResponseTime), 2),
+    APIMMaxResponseTime = round(max(ResponseTime), 2)
+by HttpMethod, Endpoint, StatusCategory
+| order by HttpMethod, Endpoint, StatusCategory

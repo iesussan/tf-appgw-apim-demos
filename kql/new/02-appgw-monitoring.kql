@@ -1,0 +1,28 @@
+// ================================================================================
+// MONITOREO APPLICATION GATEWAY
+// Análisis detallado de performance y códigos de respuesta de AppGW
+// ================================================================================
+
+// Nota: No hay logs de ApplicationGatewayAccessLog disponibles actualmente
+// Esta query retornará datos vacíos hasta que se habiliten los logs de AppGW
+AzureDiagnostics
+| where TimeGenerated > ago(30m)
+| where Category == "ApplicationGatewayAccessLog"
+| where isnotnull(httpMethod_s) and isnotnull(httpStatus_d)
+| extend 
+    HttpMethod = httpMethod_s,
+    StatusCategory = case(
+        httpStatus_d >= 200 and httpStatus_d < 300, "2XX",
+        httpStatus_d >= 400 and httpStatus_d < 500, "4XX", 
+        httpStatus_d >= 500, "5XX",
+        "Other"
+    ),
+    ResponseTime = coalesce(timeTaken_d, 0.0)
+| where StatusCategory != "Other" and ResponseTime >= 0
+| summarize 
+    AppGWRequestCount = count(),
+    AppGWAvgResponseTime = round(avg(ResponseTime), 2),
+    AppGWMinResponseTime = round(min(ResponseTime), 2),
+    AppGWMaxResponseTime = round(max(ResponseTime), 2)
+by HttpMethod, StatusCategory
+| order by HttpMethod, StatusCategory

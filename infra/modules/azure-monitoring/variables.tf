@@ -42,24 +42,6 @@ variable "application_type" {
   default     = "web"
 }
 
-variable "application_gateway_id" {
-  description = "ID of the Application Gateway for diagnostic settings"
-  type        = string
-  default     = ""
-}
-
-variable "enable_application_gateway_diagnostics" {
-  type        = bool
-  description = "Si habilitar diagnósticos para Application Gateway"
-  default     = true
-}
-
-variable "diagnostic_setting_name" {
-  description = "Name of the diagnostic setting"
-  type        = string
-  default     = "appgw-diagnostics"
-}
-
 variable "tags" {
   description = "Tags to apply to resources"
   type        = map(string)

@@ -222,3 +222,19 @@ variable "tags" {
     Purpose     = "APIManagement"
   }
 }
+
+# ---------------------------
+# MONITORING VARIABLES
+# ---------------------------
+
+variable "log_analytics_workspace_id" {
+  description = "ID of the Log Analytics workspace for diagnostic settings. Required when enable_diagnostic_settings is true."
+  type        = string
+  default     = ""
+}
+
+variable "enable_diagnostic_settings" {
+  description = "Enable diagnostic settings for APIM"
+  type        = bool
+  default     = true
+}
