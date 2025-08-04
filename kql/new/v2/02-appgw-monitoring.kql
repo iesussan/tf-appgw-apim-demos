@@ -1,0 +1,28 @@
+// ================================================================================
+// MONITOREO APPLICATION GATEWAY
+// Análisis detallado de performance y códigos de respuesta de AppGW
+// VERSIÓN v2: Tiempos de respuesta expresados en SEGUNDOS
+// ================================================================================
+
+AzureDiagnostics
+| where TimeGenerated > ago(30m)
+| where Category == "ApplicationGatewayAccessLog"
+| where isnotnull(httpMethod_s) and isnotnull(httpStatus_d)
+| extend 
+    HttpMethod = httpMethod_s,
+    StatusCategory = case(
+        httpStatus_d >= 200 and httpStatus_d < 300, "2XX",
+        httpStatus_d >= 400 and httpStatus_d < 500, "4XX", 
+        httpStatus_d >= 500, "5XX",
+        "Other"
+    ),
+    // timeTaken_d ya viene en segundos según documentación de Azure AppGW
+    ResponseTime = coalesce(timeTaken_d, 0.0)
+| where StatusCategory != "Other" and ResponseTime >= 0
+| summarize 
+    AppGWRequestCount = count(),
+    AppGWAvgResponseTime = round(avg(ResponseTime), 3),  // 3 decimales para mayor precisión en segundos
+    AppGWMinResponseTime = round(min(ResponseTime), 3),
+    AppGWMaxResponseTime = round(max(ResponseTime), 3)
+by HttpMethod, StatusCategory
+| order by HttpMethod, StatusCategory

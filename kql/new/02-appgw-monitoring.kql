@@ -3,8 +3,7 @@
 // Análisis detallado de performance y códigos de respuesta de AppGW
 // ================================================================================
 
-// Nota: No hay logs de ApplicationGatewayAccessLog disponibles actualmente
-// Esta query retornará datos vacíos hasta que se habiliten los logs de AppGW
+
 AzureDiagnostics
 | where TimeGenerated > ago(30m)
 | where Category == "ApplicationGatewayAccessLog"

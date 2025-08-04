@@ -257,10 +257,3 @@ Para confirmar que todo funciona:
 ### **🚨 Monitoreo de Errores:**
 - Usar `04-apim-error-quota.kql` filtrado por `StatusCategory = "4XX"`
 - Configurar alertas basadas en `RequestCount > threshold`
-
-## 🔗 **RECURSOS ADICIONALES**
-
-- **Script de Tráfico:** `../traffic-test.sh` - Genera datos de prueba
-- **Logs Terraform:** `../../infra/` - Configuración de diagnostic settings
-- **Documentación Azure:** [KQL Reference](https://docs.microsoft.com/en-us/azure/data-explorer/kusto/query/)
-
