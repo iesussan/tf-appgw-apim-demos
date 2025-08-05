@@ -1,7 +1,7 @@
 # ---------------------------
 # MAIN TERRAFORM CONFIGURATION
-# Orquestación modularizada de la infraestructura AppGW + APIM + VMs + Function
-# Prioriza creación rápida: networking -> dns -> vms -> function -> monitoring -> apim -> appgw
+# Orquestación modularizada de la infraestructura APIM +  Function
+# Prioriza creación rápida: rg -> dns -> function -> monitoring -> apim
 # ---------------------------
 
 # Resource Group
@@ -12,31 +12,6 @@ resource "azurerm_resource_group" "rg" {
   tags = {
     Environment = var.environment_tag
     Project     = var.project_tag
-  }
-}
-
-# ---------------------------
-# FASE 1: NETWORKING (Base de toda la infraestructura)
-# ---------------------------
-module "networking" {
-  source = "./modules/azure-networking"
-
-  location            = var.location
-  resource_group_name = azurerm_resource_group.rg.name
-  
-  # Override defaults if needed
-  vnet_name                           = var.vnet_name
-  vnet_address_space                  = var.vnet_address_space
-  appgw_subnet_name                   = var.appgw_subnet_name
-  appgw_subnet_address_prefixes       = var.appgw_subnet_address_prefixes
-  backend_subnet_name                 = var.backend_subnet_name
-  backend_subnet_address_prefixes     = var.backend_subnet_address_prefixes
-  appgw_nsg_name                      = var.appgw_nsg_name
-  backend_nsg_name                    = var.backend_nsg_name
-
-  tags = {
-    Environment = var.environment_tag
-    Purpose     = "Networking"
   }
 }
 
@@ -58,36 +33,6 @@ module "dns" {
     Environment = var.environment_tag
     Purpose     = "DNS"
   }
-}
-
-# ---------------------------
-# FASE 3: VIRTUAL MACHINES (Depende de networking)
-# ---------------------------
-module "virtual_machines" {
-  source = "./modules/azure-virtual-machine"
-  
-  location            = var.location
-  resource_group_name = azurerm_resource_group.rg.name
-  subnet_id           = module.networking.backend_subnet_id
-
-  nic_vm1_name    = var.nic_vm1_name
-  nic_vm2_name    = var.nic_vm2_name
-  vm1_name        = var.vm1_name
-  vm2_name        = var.vm2_name
-  vm_size         = var.vm_size
-  admin_username  = var.admin_username
-  admin_password  = var.admin_password
-  
-  # Custom data for cloud-init
-  custom_data_vm1 = filebase64("${path.module}/${var.custom_data_vm1_path}")
-  custom_data_vm2 = filebase64("${path.module}/${var.custom_data_vm2_path}")
-
-  tags = {
-    Environment = var.environment_tag
-    Purpose     = "BackendVMs"
-  }
-
-  depends_on = [module.networking]
 }
 
 # ---------------------------
@@ -199,56 +144,56 @@ module "apim" {
   depends_on = [module.function_app, module.bye_function_app, module.monitoring]
 }
 
-# ---------------------------
-# FASE 7: APPLICATION GATEWAY (Última fase - depende de TODO)
-# Creación al final para optimizar tiempo de deployment
-# ---------------------------
-module "application_gateway" {
-  source = "./modules/azure-app-gateway"
+# # ---------------------------
+# # FASE 7: APPLICATION GATEWAY (Última fase - depende de TODO)
+# # Creación al final para optimizar tiempo de deployment
+# # ---------------------------
+# module "application_gateway" {
+#   source = "./modules/azure-app-gateway"
   
-  location            = var.location
-  resource_group_name = azurerm_resource_group.rg.name
+#   location            = var.location
+#   resource_group_name = azurerm_resource_group.rg.name
   
-  appgw_name    = var.appgw_name
-  subnet_id     = module.networking.appgw_subnet_id
-  public_ip_id  = module.dns.public_ip_id
+#   appgw_name    = var.appgw_name
+#   subnet_id     = module.networking.appgw_subnet_id
+#   public_ip_id  = module.dns.public_ip_id
 
-  # Backend configurations
-  vm1_private_ips = [module.virtual_machines.vm1_private_ip]
-  vm2_private_ips = [module.virtual_machines.vm2_private_ip]
-  apim_hostname   = module.apim.apim_gateway_hostname
+#   # Backend configurations
+#   vm1_private_ips = [module.virtual_machines.vm1_private_ip]
+#   vm2_private_ips = [module.virtual_machines.vm2_private_ip]
+#   apim_hostname   = module.apim.apim_gateway_hostname
 
-  # SKU and autoscaling
-  sku_name     = var.appgw_sku_name
-  sku_tier     = var.appgw_sku_tier
-  min_capacity = var.appgw_min_capacity
-  max_capacity = var.appgw_max_capacity
+#   # SKU and autoscaling
+#   sku_name     = var.appgw_sku_name
+#   sku_tier     = var.appgw_sku_tier
+#   min_capacity = var.appgw_min_capacity
+#   max_capacity = var.appgw_max_capacity
 
-  # Monitoring configuration
-  log_analytics_workspace_id = module.monitoring.log_analytics_workspace_id
-  enable_diagnostic_settings = true
+#   # Monitoring configuration
+#   log_analytics_workspace_id = module.monitoring.log_analytics_workspace_id
+#   enable_diagnostic_settings = true
 
-  # Dependencies to ensure correct creation order
-  dependencies = [
-    module.dns.public_ip_id,
-    module.networking.appgw_subnet_id,
-    module.virtual_machines.vm1_id,
-    module.virtual_machines.vm2_id,
-    module.apim.apim_id
-  ]
+#   # Dependencies to ensure correct creation order
+#   dependencies = [
+#     module.dns.public_ip_id,
+#     module.networking.appgw_subnet_id,
+#     module.virtual_machines.vm1_id,
+#     module.virtual_machines.vm2_id,
+#     module.apim.apim_id
+#   ]
 
-  tags = {
-    Environment = var.environment_tag
-    Purpose     = "ApplicationGateway"
-  }
+#   tags = {
+#     Environment = var.environment_tag
+#     Purpose     = "ApplicationGateway"
+#   }
 
-  depends_on = [
-    module.networking,
-    module.dns,
-    module.virtual_machines,
-    module.apim,
-    module.monitoring
-  ]
-}
+#   depends_on = [
+#     module.networking,
+#     module.dns,
+#     module.virtual_machines,
+#     module.apim,
+#     module.monitoring
+#   ]
+# }
 
 

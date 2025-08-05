@@ -5,6 +5,9 @@
 
 set -e
 
+# Obtener la ruta absoluta del directorio del script
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+
 # Colores para output
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -72,13 +75,16 @@ get_function_app_name() {
     local environment=$1
     local function_type=$2  # "hello" o "bye"
     
-    cd "$(dirname "$0")/../infra"
+    cd "${SCRIPT_DIR}/../infra"
     
+    local result
     if [ "$function_type" = "hello" ]; then
-        terraform output -json function_app_info | jq -r '.name'
+        result=$(terraform output -json function_app_info | jq -r '.name')
     else
-        terraform output -json bye_function_app_info | jq -r '.name'
+        result=$(terraform output -json bye_function_app_info | jq -r '.name')
     fi
+    
+    echo "$result"
 }
 
 # Función para desplegar una función específica
@@ -103,9 +109,9 @@ deploy_function() {
     # Cambiar al directorio de la función
     local function_dir
     if [ "$function_type" = "hello" ]; then
-        function_dir="$(dirname "$0")/../hello-function"
+        function_dir="${SCRIPT_DIR}/../hello-function"
     else
-        function_dir="$(dirname "$0")/../bye-function"
+        function_dir="${SCRIPT_DIR}/../bye-function"
     fi
     
     if [ ! -d "$function_dir" ]; then
@@ -122,7 +128,8 @@ deploy_function() {
     
     # Verificar que la Function App existe en Azure
     echo -e "${YELLOW}🔍 Verificando Function App en Azure...${NC}"
-    if ! az functionapp show --name "$app_name" --resource-group "rg-appgw-migracion-${environment}" &> /dev/null; then
+    RG=$(cat "${SCRIPT_DIR}/../infra/environments/${environment}.tfvars.json" | jq -r '.resource_group')
+    if ! az functionapp show --name "$app_name" --resource-group "$RG" &> /dev/null; then
         echo -e "${RED}❌ Error: Function App $app_name no existe en Azure${NC}"
         echo -e "${YELLOW}💡 Verifica que la infraestructura esté correctamente desplegada${NC}"
         return 1
@@ -158,7 +165,7 @@ deploy_environment() {
     echo -e "${BLUE}🌍 Desplegando funciones para entorno: $environment${NC}"
     
     # Verificar que el archivo de configuración existe
-    local config_file="$(dirname "$0")/../infra/environments/${environment}.tfvars.json"
+    local config_file="${SCRIPT_DIR}/../infra/environments/${environment}.tfvars.json"
     if [ ! -f "$config_file" ]; then
         echo -e "${RED}❌ Error: Archivo de configuración no encontrado: $config_file${NC}"
         exit 1

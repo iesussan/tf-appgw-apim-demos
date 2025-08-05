@@ -3,33 +3,6 @@
 # Outputs organizados por módulo para mejor gestión
 # ---------------------------
 
-# ---------------------------
-# NETWORKING OUTPUTS
-# ---------------------------
-output "vnet_info" {
-  description = "Virtual Network information"
-  value = {
-    id            = module.networking.vnet_id
-    name          = module.networking.vnet_name
-    address_space = module.networking.vnet_address_space
-  }
-}
-
-output "subnet_info" {
-  description = "Subnet information"
-  value = {
-    appgw_subnet = {
-      id              = module.networking.appgw_subnet_id
-      name            = module.networking.appgw_subnet_name
-      address_prefix  = module.networking.appgw_subnet_address_prefixes
-    }
-    backend_subnet = {
-      id              = module.networking.backend_subnet_id
-      name            = module.networking.backend_subnet_name
-      address_prefix  = module.networking.backend_subnet_address_prefixes
-    }
-  }
-}
 
 # ---------------------------
 # DNS & PUBLIC IP OUTPUTS
@@ -41,25 +14,6 @@ output "dns_info" {
     dns_zone_name     = module.dns.dns_zone_name
     name_servers      = module.dns.dns_zone_name_servers
     api_endpoint_fqdn = module.dns.api_record_fqdn
-  }
-}
-
-# ---------------------------
-# VIRTUAL MACHINES OUTPUTS
-# ---------------------------
-output "vm_info" {
-  description = "Virtual Machine information"
-  value = {
-    vm1 = {
-      id         = module.virtual_machines.vm1_id
-      name       = module.virtual_machines.vm1_name
-      private_ip = module.virtual_machines.vm1_private_ip
-    }
-    vm2 = {
-      id         = module.virtual_machines.vm2_id
-      name       = module.virtual_machines.vm2_name
-      private_ip = module.virtual_machines.vm2_private_ip
-    }
   }
 }
 
@@ -104,32 +58,6 @@ output "apim_info" {
 }
 
 # ---------------------------
-# APPLICATION GATEWAY OUTPUTS
-# ---------------------------
-output "application_gateway_info" {
-  description = "Application Gateway information"
-  value = {
-    id   = module.application_gateway.application_gateway_id
-    name = module.application_gateway.application_gateway_name
-    sku  = {
-      name = "Standard_v2"
-      tier = "Standard_v2"
-    }
-    autoscale = {
-      min_capacity = 1
-      max_capacity = 3
-    }
-    features = [
-      "Autoscaling automático",
-      "Hasta 125 Gbps throughput", 
-      "Zone redundancy ready",
-      "Mejor latencia que v1",
-      "Path-based routing configurado"
-    ]
-  }
-}
-
-# ---------------------------
 # MONITORING OUTPUTS
 # ---------------------------
 output "monitoring_info" {
@@ -156,8 +84,6 @@ output "test_urls" {
   description = "URLs para probar la infraestructura desplegada"
   value = {
     # Direct access via public IP
-    vm1_url               = "http://${module.dns.public_ip_address}/vm1"
-    vm2_url               = "http://${module.dns.public_ip_address}/vm2"
     api_url               = "http://${module.dns.public_ip_address}/api"
     functions_url         = "http://${module.dns.public_ip_address}/functions"
     bye_url               = "http://${module.dns.public_ip_address}/bye"
@@ -175,9 +101,7 @@ output "test_urls" {
     apim_gateway          = module.apim.apim_gateway_url
     apim_portal           = module.apim.apim_portal_url
     hello_api_via_apim    = "${module.apim.apim_gateway_url}/functions/hello-function"
-    hello_api_via_appgw   = "http://${module.dns.api_record_fqdn}/functions/hello-function"
     bye_api_via_apim      = "${module.apim.apim_gateway_url}/bye/bye-function"
-    bye_api_via_appgw     = "http://${module.dns.api_record_fqdn}/bye/bye-function"
   }
 }
 
@@ -191,11 +115,9 @@ output "deployment_summary" {
     location                = var.location
     public_ip               = module.dns.public_ip_address
     dns_zone                = module.dns.dns_zone_name
-    vm_count                = 2
     function_app_deployed   = module.function_app.function_app_name != ""
     bye_function_deployed   = module.bye_function_app.function_app_name != ""
     apim_deployed           = module.apim.apim_name != ""
-    appgw_deployed          = module.application_gateway.application_gateway_name != ""
     monitoring_enabled      = module.monitoring.log_analytics_workspace_name != ""
   }
 }
@@ -210,13 +132,10 @@ output "next_steps" {
     "   ${join(", ", module.dns.dns_zone_name_servers)}",
     "",
     "2. Probar los endpoints:",
-    "   - VM1: http://${module.dns.public_ip_address}/vm1",
-    "   - VM2: http://${module.dns.public_ip_address}/vm2", 
     "   - API: http://${module.dns.public_ip_address}/api",
     "   - Functions: http://${module.dns.public_ip_address}/functions",
     "",
     "3. Monitorear en Azure Portal:",
-    "   - Application Gateway: ${module.application_gateway.application_gateway_name}",
     "   - API Management: ${module.apim.apim_name}",
     "   - Log Analytics: ${module.monitoring.log_analytics_workspace_name}",
     "",

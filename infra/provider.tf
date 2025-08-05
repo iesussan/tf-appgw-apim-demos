@@ -2,7 +2,7 @@
 terraform {
   required_providers {
     azurerm = {
-      version = "4.29.0"
+      version = "4.38.1"
       source  = "hashicorp/azurerm"
     }
     random = {
@@ -17,7 +17,7 @@ terraform {
 }
 
 provider "azurerm" {
-  subscription_id = "c7e7612d-69f5-47e2-9ddc-00e5096a1247"
+  subscription_id = "98fc3001-5ba8-4215-acde-94ca7d64d2fa"
   storage_use_azuread = true
   features {
     key_vault {

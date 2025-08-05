@@ -91,7 +91,7 @@ variable "public_ip_name" {
 variable "dns_zone_name" {
   description = "Name of the DNS zone"
   type        = string
-  default     = "mvillarreal.com"
+  default     = "iesussanchez.com"
 }
 
 variable "api_record_name" {
@@ -104,64 +104,6 @@ variable "dns_ttl" {
   description = "TTL for DNS records"
   type        = number
   default     = 300
-}
-
-# ---------------------------
-# VIRTUAL MACHINE VARIABLES
-# ---------------------------
-variable "nic_vm1_name" {
-  description = "Name of VM1 network interface"
-  type        = string
-  default     = "nic-vm1"
-}
-
-variable "nic_vm2_name" {
-  description = "Name of VM2 network interface"
-  type        = string
-  default     = "nic-vm2"
-}
-
-variable "vm1_name" {
-  description = "Name of VM1"
-  type        = string
-  default     = "vm-backend-1"
-}
-
-variable "vm2_name" {
-  description = "Name of VM2"
-  type        = string
-  default     = "vm-backend-2"
-}
-
-variable "vm_size" {
-  description = "Size of the virtual machines"
-  type        = string
-  default     = "Standard_B1s"
-}
-
-variable "admin_username" {
-  description = "Admin username for virtual machines"
-  type        = string
-  default     = "azureuser"
-}
-
-variable "admin_password" {
-  description = "Admin password for virtual machines"
-  type        = string
-  default     = "P@ssword1234!"
-  sensitive   = true
-}
-
-variable "custom_data_vm1_path" {
-  description = "Path to cloud-init file for VM1"
-  type        = string
-  default     = "resources/cloud-init-vm1.yaml"
-}
-
-variable "custom_data_vm2_path" {
-  description = "Path to cloud-init file for VM2"
-  type        = string
-  default     = "resources/cloud-init-vm2.yaml"
 }
 
 # ---------------------------
@@ -248,7 +190,7 @@ variable "apim_publisher_name" {
 variable "apim_publisher_email" {
   description = "Publisher email for APIM"
   type        = string
-  default     = "admin@mvillarreal.com"
+  default     = "admin@iesussanchez.com"
 }
 
 variable "apim_sku_name" {
@@ -318,37 +260,4 @@ variable "api_bye_shortcut_url_template" {
   description = "URL template for /api/bye shortcut"
   type        = string
   default     = "/bye/api/bye"
-}
-
-# ---------------------------
-# APPLICATION GATEWAY VARIABLES
-# ---------------------------
-variable "appgw_name" {
-  description = "Name of the Application Gateway"
-  type        = string
-  default     = "appgw-demo"
-}
-
-variable "appgw_sku_name" {
-  description = "SKU name for Application Gateway"
-  type        = string
-  default     = "Standard_v2"
-}
-
-variable "appgw_sku_tier" {
-  description = "SKU tier for Application Gateway"
-  type        = string
-  default     = "Standard_v2"
-}
-
-variable "appgw_min_capacity" {
-  description = "Minimum capacity for Application Gateway autoscaling"
-  type        = number
-  default     = 1
-}
-
-variable "appgw_max_capacity" {
-  description = "Maximum capacity for Application Gateway autoscaling"
-  type        = number
-  default     = 3
 }

@@ -45,7 +45,7 @@ variable "os_type" {
 variable "sku_name" {
   description = "SKU name for the service plan"
   type        = string
-  default     = "Y1"
+  default     = "B1"
 }
 
 variable "function_app_name" {

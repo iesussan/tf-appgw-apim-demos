@@ -346,9 +346,8 @@ resource "azurerm_monitor_diagnostic_setting" "apim_diagnostics" {
   }
 
   # Todas las métricas de APIM
-  metric {
+  enabled_metric {
     category = "AllMetrics"
-    enabled  = true
   }
 
   lifecycle {
