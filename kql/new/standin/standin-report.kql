@@ -1,0 +1,76 @@
+// ─── Parámetros ─────────────────────────────────────────────
+let standinApis = dynamic(["bye-functions-api","functions-api"]);
+let periodStart = bin(ago(30m), 1m);
+let periodEnd   = bin(now(),    1m);
+
+// ─── 1 · Skeleton minuto × API ──────────────────────────────
+let skeleton =
+    range TimeBin from periodStart to periodEnd step 1m
+    | mv-expand ApiName = standinApis
+    | extend ApiName = tostring(ApiName)
+    | project ApiName, TimeBin;
+
+// ─── 2 · Métricas reales ────────────────────────────────────
+let raw =
+    ApiManagementGatewayLogs
+    | where TimeGenerated between (periodStart .. periodEnd)
+    | where Category == "GatewayLogs"
+    | where ApiId in (standinApis)
+    | project ApiName = tostring(ApiId),
+             TimeBin  = bin(TimeGenerated,1m),
+             ResponseCode = toint(ResponseCode)
+    | summarize tot = count(),
+                err = countif(ResponseCode between (400..599))
+      by ApiName, TimeBin;
+
+// ─── 3 · Skeleton + huecos a 0  ➜  tabla “Detail” ───────────
+let Detail =
+    skeleton
+    | join kind=leftouter raw on ApiName, TimeBin
+    | extend tot = coalesce(tot,0), err = coalesce(err,0)
+    | sort by ApiName, TimeBin
+    | serialize
+    // ─ ventana móvil de 5 min
+    | extend
+        tot_p1 = iff(ApiName==prev(ApiName,1), prev(tot,1), 0),
+        tot_p2 = iff(ApiName==prev(ApiName,2), prev(tot,2), 0),
+        tot_p3 = iff(ApiName==prev(ApiName,3), prev(tot,3), 0),
+        tot_p4 = iff(ApiName==prev(ApiName,4), prev(tot,4), 0),
+        err_p1 = iff(ApiName==prev(ApiName,1), prev(err,1), 0),
+        err_p2 = iff(ApiName==prev(ApiName,2), prev(err,2), 0),
+        err_p3 = iff(ApiName==prev(ApiName,3), prev(err,3), 0),
+        err_p4 = iff(ApiName==prev(ApiName,4), prev(err,4), 0)
+    | extend
+        Tot5m = tot + tot_p1 + tot_p2 + tot_p3 + tot_p4,
+        Err5m = err + err_p1 + err_p2 + err_p3 + err_p4
+    | extend                                    // ➊ primero ErrPct
+    ErrPct = todouble(Err5m)*100.0 / iff(Tot5m==0,1,Tot5m)
+    | extend                                    // ➋ luego el flag
+    windowsFailureActive = iif(ErrPct >= 20, 1, 0)
+    // ─ 5 min consecutivos en fallo
+    | extend
+        wf_p1 = iff(ApiName==prev(ApiName,1), prev(windowsFailureActive,1), 0),
+        wf_p2 = iff(ApiName==prev(ApiName,2), prev(windowsFailureActive,2), 0),
+        wf_p3 = iff(ApiName==prev(ApiName,3), prev(windowsFailureActive,3), 0),
+        wf_p4 = iff(ApiName==prev(ApiName,4), prev(windowsFailureActive,4), 0)
+    | extend
+        standinModeActive =
+            iif(windowsFailureActive + wf_p1 + wf_p2 + wf_p3 + wf_p4 == 5, 1, 0);
+
+// ─── 4 · ¿Todas las APIs fallan simultáneamente? ────────────
+let AllFail =
+    Detail
+    | summarize APIsInFailure = dcountif(ApiName, standinModeActive == 1)
+              by TimeBin
+    | extend standinModeAllApis =
+             iif(APIsInFailure == array_length(standinApis), 1, 0)
+    | project TimeBin, standinModeAllApis;
+
+// ─── 5 · Resultado final ────────────────────────────────────
+Detail
+| join kind=leftouter AllFail on TimeBin
+| project TimeBin, ApiName,
+          Tot5m, Err5m, ErrPct,
+          windowsFailureActive, standinModeActive,
+          standinModeAllApis
+| order by TimeBin asc, ApiName asc

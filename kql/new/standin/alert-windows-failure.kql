@@ -1,0 +1,35 @@
+// ── parámetros ──────────────────────────────────────────────
+let standinApis = dynamic(["bye-functions-api","functions-api"]);
+
+// ── paso 1 · conteo por minuto ──────────────────────────────
+ApiManagementGatewayLogs
+| where TimeGenerated >= ago(60m)                    // últimos 30 min
+| where Category == "GatewayLogs"
+| where ApiId in (standinApis)
+| project ApiName = ApiId,
+         TimeBin  = bin(TimeGenerated,1m),
+         ResponseCode = toint(ResponseCode)
+| summarize
+    tot = count(),
+    err = countif(ResponseCode between (400..599))   // 4xx + 5xx
+  by ApiName, TimeBin
+| sort by ApiName, TimeBin
+| serialize
+// ── ventana deslizante de 5 min (actual + 4 previos) ───────
+| extend
+    tot_p1 = iff(ApiName == prev(ApiName,1), prev(tot,1), 0),
+    tot_p2 = iff(ApiName == prev(ApiName,2), prev(tot,2), 0),
+    tot_p3 = iff(ApiName == prev(ApiName,3), prev(tot,3), 0),
+    tot_p4 = iff(ApiName == prev(ApiName,4), prev(tot,4), 0),
+    err_p1 = iff(ApiName == prev(ApiName,1), prev(err,1), 0),
+    err_p2 = iff(ApiName == prev(ApiName,2), prev(err,2), 0),
+    err_p3 = iff(ApiName == prev(ApiName,3), prev(err,3), 0),
+    err_p4 = iff(ApiName == prev(ApiName,4), prev(err,4), 0)
+| extend
+    Tot5m = tot + tot_p1 + tot_p2 + tot_p3 + tot_p4,
+    Err5m = err + err_p1 + err_p2 + err_p3 + err_p4
+| extend
+    ErrPct = todouble(Err5m) * 100.0 / iff(Tot5m == 0, 1, Tot5m)   // ➊ primero ErrPct
+| extend
+    windowsFailureActive = iif(ErrPct >= 20, 1, 0)
+| project TimeBin, ApiName, Tot5m, Err5m, ErrPct, windowsFailureActive
